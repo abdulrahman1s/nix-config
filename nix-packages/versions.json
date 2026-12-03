@@ -1,11 +1,11 @@
 {
   "codex": {
-    "version": "0.172.0",
-    "hash": "sha256-Y+OwAGXtf2IWbQUi4X9mPLhmox2A0D5jNlSC7TSh2ZE="
+    "version": "0.173.0",
+    "hash": "sha256-nqNmnIh43mV42K2GZTNi2fBrK8KFJHoVhXp/hFzhPew="
   },
   "chatgpt": {
-    "version": "26.1120.50957",
-    "hash": "sha256-6Ks435bWBw/V1FgqYGSQY3coJDu1Kentrhmz8KbmZNI="
+    "version": "26.1123.92249",
+    "hash": "sha256-n+1/BO4GwbuWSXotT7c3seycEXsVXm58g2XSE5a0ZxE="
   },
   "photocraft": {
     "version": "0.23.1",
@@ -16,19 +16,19 @@
     "hash": "sha256-QCP4yGTuK/m2YxnNW25xnmbF9JuJJyCueL9iJTr4050="
   },
   "sklauncher": {
-    "version": "4.0.58",
-    "hash": "sha256-HOw2q5cMvA/oMpcak19FgpCN4kwxrHg5xWf+dyQZFfc="
+    "version": "4.0.59",
+    "hash": "sha256-TZYkDTC9YIZprZBss7sm6hOrv0vb25OtQelws3vMhgQ="
   },
   "mangodisk": {
     "version": "2.1.2",
     "hash": "sha256-grVeunD2rZAZVFrmODEbQDRHgTLSFn14L4v7wfJPrPY="
   },
   "claude": {
-    "version": "2.1.333",
-    "sha256": "016e97d633063573c7b8aea756769227eb4e08ec4c1da8bf77ddcd68f37d8c66"
+    "version": "2.1.335",
+    "sha256": "e72c0f72b1e357de364e312490db555d1b82818cdbe7304842b9ebdb8d92143c"
   },
   "brave-origin": {
-    "version": "1.100.59",
-    "hash": "sha256-zjilCvw0Sa6cMFEAYIxqurGjDIX3UZFRh718Y0src28="
+    "version": "1.100.62",
+    "hash": "sha256-hs7qTvVEJ+PIVDyhsN/XWYdPAunZrzGL+sHabE8zMDs="
   }
 }
