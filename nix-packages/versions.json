@@ -1,11 +1,11 @@
 {
   "codex": {
-    "version": "0.173.0",
-    "hash": "sha256-nqNmnIh43mV42K2GZTNi2fBrK8KFJHoVhXp/hFzhPew="
+    "version": "0.174.0",
+    "hash": "sha256-w1TQhxRSFUnxt/aN4AwezqsWcu9iH0IegDugVqelEBM="
   },
   "chatgpt": {
-    "version": "26.1123.92249",
-    "hash": "sha256-n+1/BO4GwbuWSXotT7c3seycEXsVXm58g2XSE5a0ZxE="
+    "version": "26.1123.101703",
+    "hash": "sha256-lun+GgfX2Bj7p/0BZFpf+OxKm8cXy3ICjN9YbZj/pzE="
   },
   "photocraft": {
     "version": "0.23.1",
@@ -24,8 +24,8 @@
     "hash": "sha256-grVeunD2rZAZVFrmODEbQDRHgTLSFn14L4v7wfJPrPY="
   },
   "claude": {
-    "version": "2.1.335",
-    "sha256": "e72c0f72b1e357de364e312490db555d1b82818cdbe7304842b9ebdb8d92143c"
+    "version": "2.1.336",
+    "sha256": "7acff5087d2b643ad150053fad712be85caa30a09b6f140664a150bdf97e2909"
   },
   "brave-origin": {
     "version": "1.100.62",
