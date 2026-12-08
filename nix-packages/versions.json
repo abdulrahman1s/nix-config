@@ -8,8 +8,8 @@
     "hash": "sha256-02rnMWlplgWDMsKwOWHBnnUuXDMBXUJbgGjCX4dpWqY="
   },
   "photocraft": {
-    "version": "0.24.2",
-    "hash": "sha256-7E3Q1Rq76Jkhzupa935tFPF5nsusCB3zDQ60NnChJ2s="
+    "version": "0.24.3",
+    "hash": "sha256-uDRL18e5j9s841iulzs5q9Mdp+lECJRqYi5ynDsqblc="
   },
   "filmcraft": {
     "version": "0.21.1",
@@ -20,12 +20,12 @@
     "hash": "sha256-TZYkDTC9YIZprZBss7sm6hOrv0vb25OtQelws3vMhgQ="
   },
   "mangodisk": {
-    "version": "2.1.2",
-    "hash": "sha256-grVeunD2rZAZVFrmODEbQDRHgTLSFn14L4v7wfJPrPY="
+    "version": "3.0.0",
+    "hash": "sha256-/HIgMkY1K26/U5IUhPiR9fvNNUPYWNQkNUiWbafmdKA="
   },
   "claude": {
-    "version": "2.1.337",
-    "sha256": "ed9c665a03a0c26f0fb42e8b7a1d50772ed0f38bebcbecaf15960b54e5f5c3ca"
+    "version": "2.1.339",
+    "sha256": "dd8fc5f1c05fbd91905b4c47252ecdff25f50f5b58b9de01b77264f5b24caed8"
   },
   "brave-origin": {
     "version": "1.100.62",
