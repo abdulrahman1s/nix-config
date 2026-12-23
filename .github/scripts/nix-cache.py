@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -B
 """Build, export, upload, and prune the private Nix binary cache."""
 
 from __future__ import annotations
@@ -13,10 +13,25 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote, urlencode
+
+from build_log import (
+    History,
+    Watcher,
+    duration,
+    error,
+    escape,
+    heading,
+    listed,
+    log,
+    store_name,
+    warning,
+)
+from build_log import size as readable_size
 
 BUILT_PATHS = Path("/tmp/nix-cache-built-paths")
 EVALUATION_PATHS = Path("/tmp/nix-cache-evaluation-paths")
@@ -25,6 +40,9 @@ NEXT_FAILURES = Path("/tmp/nix-cache-failed-targets-next")
 LOCK_DIGEST_KEY = "ci/flake-lock-hash"
 EVALUATION_MANIFEST_KEY = "ci/evaluation-paths"
 PRUNED_SYSTEM_KEY = "ci/pruned-system-drv"
+HISTORY_KEY = "ci/build-history"  # how long builds took before
+UPLOADS = 6  # at the same time
+TIMED_OUT = (124, 137)  # what `timeout` returns
 PART_SIZE = 8 * 1024 * 1024
 SINGLE_UPLOAD_LIMIT = 50 * 1024 * 1024
 STORE_HASH = re.compile(r"^[0-9a-df-np-sv-z]{32}$")
@@ -33,29 +51,18 @@ SYSTEM = ".#nixosConfigurations.ci"
 NAR_KEY = re.compile(r"^nar/[0-9a-z]+\.nar\.zst$")
 
 
-def github_escape(message: str) -> str:
-    return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-
-
-def log(message: str) -> None:
-    print(message, flush=True)
-
-
-def warning(message: str) -> None:
-    log(f"::warning::{github_escape(message)}")
-
-
-def error(message: str) -> None:
-    log(f"::error::{github_escape(message)}")
+WATCHER = Watcher()
 
 
 @contextmanager
 def group(title: str):
-    log(f"::group::{github_escape(title)}")
+    started = time.monotonic()
+    log(f"::group::{escape(title)}")
     try:
         yield
     finally:
         log("::endgroup::")
+        log(f"  took {duration(time.monotonic() - started)}")
 
 
 def run(
@@ -83,16 +90,6 @@ def read_lines(path: Path) -> set[str]:
 def write_lines(path: Path, lines: set[str] | list[str]) -> None:
     ordered = sorted(set(lines))
     path.write_text("".join(f"{line}\n" for line in ordered))
-
-
-def readable_size(size: int) -> str:
-    if size >= 1024**3:
-        return f"{size / 1024**3:.2f} GiB"
-    if size >= 1024**2:
-        return f"{size / 1024**2:.1f} MiB"
-    if size >= 1024:
-        return f"{size / 1024:.1f} KiB"
-    return f"{size} B"
 
 
 def record_built_paths() -> None:
@@ -315,35 +312,88 @@ class CacheClient:
 
 class Stats:
     def __init__(self) -> None:
+        self.started = time.monotonic()
         self.generation = "not checked"
         self.pruned = 0
         self.pruned_bytes = 0
-        self.missing = 0
         self.attempted = 0
         self.succeeded = 0
         self.failed = 0
         self.uploaded = 0
-        self.system = "not run"
+        self.uploaded_bytes = 0
+        self.system = "not reached"
+        # [(name, "built" / "failed" / "skipped", seconds, cause)]
+        self.packages: list[tuple[str, str, float, str]] = []
+        self.error = ""
+
+    def headline(self) -> str:
+        if self.error:
+            return f"❌ {self.error}"
+        built = [name for name, state, *_ in self.packages if state == "built"]
+        if built:
+            return f"✅ Built {listed(built, 3)}. The system is ready to download."
+        return "✅ No package had to be built. The system is ready to download."
 
     def write_summary(self) -> None:
+        took = duration(time.monotonic() - self.started)
+        log(f"\n{self.headline()} ({took})")
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if not summary_path:
             return
+        lines = [f"### {self.headline()}", "", f"Commit: {commit_title()}", ""]
+        if self.packages:
+            words = {
+                "failed": "❌ failed",
+                "skipped": "⏭️ skipped, it failed before",
+                "built": "✅ built",
+            }
+            order = list(words)
+            lines += ["| Package | Result | Time |", "| --- | --- | ---: |"]
+            for name, state, seconds, _ in sorted(
+                self.packages, key=lambda entry: (order.index(entry[1]), -entry[2])
+            ):
+                time_taken = duration(seconds) if seconds else ""
+                lines.append(f"| {name} | {words[state]} | {time_taken} |")
+            lines.append("")
+        for name, state, _, reason in self.packages:
+            if state == "failed" and reason:
+                shown = reason.replace("```", "` ` `")
+                lines += [f"**Why {name} failed**", "", "```text", shown, "```", ""]
+        if WATCHER.finished:
+            slowest = sorted(WATCHER.finished, key=lambda entry: -entry[1])[:15]
+            lines += [
+                "<details><summary>Slowest builds</summary>",
+                "",
+                "| Build | Time |",
+                "| --- | ---: |",
+                *(f"| {name} | {duration(seconds)} |" for name, seconds in slowest),
+                "",
+                "</details>",
+                "",
+            ]
+        removed = f"{self.pruned:,} files, {readable_size(self.pruned_bytes)}"
+        uploaded = f"{self.uploaded:,} packages, {readable_size(self.uploaded_bytes)}"
+        lines += [
+            "| | |",
+            "| --- | --- |",
+            f"| Whole system | {self.system} |",
+            f"| Added to the cache | {uploaded} |",
+            f"| Removed from the cache | {removed} |",
+            f"| Total time | {took} |",
+            "",
+        ]
         with Path(summary_path).open("a") as summary:
-            summary.write(
-                "### Nix cache refresh\n\n"
-                "| Result | Count / status |\n"
-                "| --- | ---: |\n"
-                f"| Cache generation | {self.generation} |\n"
-                f"| Pruned obsolete R2 objects | {self.pruned} |\n"
-                f"| Reclaimed R2 storage | {readable_size(self.pruned_bytes)} |\n"
-                f"| Missing package derivations | {self.missing} |\n"
-                f"| Attempted package derivations | {self.attempted} |\n"
-                f"| Successful package derivations | {self.succeeded} |\n"
-                f"| Remembered failures | {self.failed} |\n"
-                f"| Uploaded store paths | {self.uploaded} |\n"
-                f"| Full NixOS build | {self.system} |\n"
-            )
+            summary.write("\n".join(lines))
+
+
+def commit_title() -> str:
+    result = subprocess.run(
+        ["git", "log", "-1", "--format=%h %s"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip() or "unknown"
 
 
 def configure_nix() -> None:
@@ -365,8 +415,7 @@ def configure_nix() -> None:
     extra = "\n".join(
         (
             "extra-substituters = " + " ".join(config["substituters"]),
-            "extra-trusted-public-keys = "
-            + " ".join(config["trusted-public-keys"]),
+            "extra-trusted-public-keys = " + " ".join(config["trusted-public-keys"]),
         )
     )
     os.environ["NIX_CONFIG"] = f"{os.environ.get('NIX_CONFIG', '')}\n{extra}"
@@ -382,13 +431,16 @@ def check_generation(client: CacheClient, stats: Stats) -> str:
     status, body = client.read(LOCK_DIGEST_KEY)
     if status == 200 and body.decode().strip() == digest:
         stats.generation = "current"
-        log(f"✓ Cache generation already matches flake.lock ({digest[:12]})")
+        log("The cache was last filled from this same flake.lock.")
         return digest
     if status not in (200, 404):
         raise RuntimeError(f"cache generation check returned HTTP {status}")
     previous = body.decode().strip()[:12] if status == 200 else "untracked"
     stats.generation = "pending pruning"
-    log(f"• flake.lock changed: {previous} → {digest[:12]}")
+    log(
+        "flake.lock changed since the cache was last filled "
+        f"({previous} → {digest[:12]})."
+    )
     return digest
 
 
@@ -490,7 +542,7 @@ def publish(
     with publish_lock:
         paths = selected_built_paths()
         if paths:
-            log(f"▶ Publishing {len(paths)} newly built store paths")
+            started = time.monotonic()
             with (
                 tempfile.TemporaryDirectory(prefix="nix-binary-cache-") as cache_dir,
                 tempfile.NamedTemporaryFile(
@@ -504,14 +556,30 @@ def publish(
                 export_paths(paths, cache, Path(signing_key.name))
                 nars = sorted((cache / "nar").glob("*.nar.zst"))
                 narinfos = sorted(cache.glob("*.narinfo"))
-                for path in nars:
-                    client.upload(f"nar/{path.name}", path)
+                total = sum(path.stat().st_size for path in nars)
                 client.upload("nix-cache-info", cache / "nix-cache-info")
-                for path in narinfos:
-                    client.upload(path.name, path)
+                # Every archive goes before any narinfo, because a narinfo
+                # promises that its archive is there.
+                with ThreadPoolExecutor(max_workers=UPLOADS) as executor:
+                    list(
+                        executor.map(
+                            lambda path: client.upload(f"nar/{path.name}", path), nars
+                        )
+                    )
+                    list(
+                        executor.map(
+                            lambda path: client.upload(path.name, path), narinfos
+                        )
+                    )
             write_lines(UPLOADED_PATHS, read_lines(UPLOADED_PATHS) | set(paths))
             stats.uploaded += len(paths)
-            log(f"✓ Uploaded {len(paths)} NARs and signed narinfo files")
+            stats.uploaded_bytes += total
+            took = duration(time.monotonic() - started)
+            log(
+                f"↑ Added {len(paths)} package{'s' if len(paths) != 1 else ''} to the "
+                f"cache ({readable_size(total)}, {took}): "
+                f"{listed(sorted({store_name(path) for path in paths}))}"
+            )
         if include_failure_state:
             client.upload("ci/failed-targets", NEXT_FAILURES)
         return len(paths)
@@ -537,19 +605,14 @@ class IncrementalUploader:
         self.thread.join()
 
     def _loop(self) -> None:
-        idle_intervals = 0
         while not self.stop_event.wait(60):
             try:
-                uploaded = publish(
+                publish(
                     self.client,
                     self.stats,
                     self.publish_lock,
                     include_failure_state=False,
                 )
-                idle_intervals = 0 if uploaded else idle_intervals + 1
-                if idle_intervals == 10:
-                    log("… Builds are still running; no new paths are ready to publish")
-                    idle_intervals = 0
             except Exception as exception:  # noqa: BLE001 - retry any periodic failure.
                 warning(f"Incremental cache upload failed; retrying later: {exception}")
 
@@ -557,7 +620,7 @@ class IncrementalUploader:
 def evaluate_targets(
     client: CacheClient, stats: Stats
 ) -> tuple[list[str], str, set[str], str, bool]:
-    with group("Evaluate cache targets"):
+    with group("Read the configuration and see what is missing"):
         BUILT_PATHS.write_text("")
         EVALUATION_PATHS.write_text("")
         UPLOADED_PATHS.write_text("")
@@ -573,22 +636,27 @@ def evaluate_targets(
             "n.config.services.udev.packages ++ n.config.boot.extraModulePackages ++ "
             "[ n.config.boot.kernelPackages.kernel ]); }"
         )
-        evaluation = json.loads(
-            subprocess.run(
-                [
-                    "nix",
-                    "eval",
-                    "--json",
-                    SYSTEM,
-                    "--apply",
-                    expression,
-                    "--no-update-lock-file",
-                ],
-                check=True,
-                stdout=subprocess.PIPE,
-                text=True,
-            ).stdout
+        evaluated = subprocess.run(
+            [
+                "nix",
+                "eval",
+                "--json",
+                SYSTEM,
+                "--apply",
+                expression,
+                "--no-update-lock-file",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
         )
+        messages = evaluated.stderr or ""
+        if evaluated.returncode:
+            raise RuntimeError(f"The configuration has an error:\n{messages[-3000:]}")
+        # Nix repeats a warning for every place that causes it.
+        for text in dict.fromkeys(re.findall(r"evaluation warning:\S* (.*)", messages)):
+            log(f"Warning from the configuration: {text}")
+        evaluation = json.loads(evaluated.stdout)
         write_lines(EVALUATION_PATHS, {path for _, path in snapshot_built_records()})
         packages = evaluation["packages"]
         candidates = sorted({package["target"] for package in packages})
@@ -637,51 +705,85 @@ def evaluate_targets(
         skipped = set() if retry_failed else set(needed) & previous_failures
         write_lines(NEXT_FAILURES, skipped)
         targets = [target for target in needed if target not in skipped]
-        stats.missing = len(needed)
         stats.attempted = len(targets)
-        log(f"• {len(needed)} derivations missing from configured substituters")
-        log(f"• {len(skipped)} unchanged failures skipped")
-        for target in sorted(skipped):
-            log(f"  Skipped {target_name(target)}: {target}")
-        log(f"• {len(targets)} derivations queued (kernel first, then two workers)")
-        return targets, kernel_drv, package_paths, system_drv, system_cached
+        log(
+            f"{len(candidates):,} packages belong to the system; "
+            f"{len(candidates) - len(needed):,} are ready to download."
+        )
+    announce_plan(stats, targets, skipped, kernel_drv, system_cached)
+    return targets, kernel_drv, package_paths, system_drv, system_cached
 
 
-def target_name(target: str) -> str:
-    name = Path(target.split("^", 1)[0]).name
-    return name.split("-", 1)[1].removesuffix(".drv") if "-" in name else name
+def announce_plan(
+    stats: Stats,
+    targets: list[str],
+    skipped: set[str],
+    kernel_drv: str,
+    system_cached: bool,
+) -> None:
+    heading("What has to be done")
+    if system_cached:
+        log("Nothing: the whole system is in the caches.")
+    elif not targets and not skipped:
+        log("Every package is in the caches. Only the system is put together.")
+    if targets:
+        log(f"{len(targets)} package{'s' if len(targets) != 1 else ''} to build:")
+    for target in sorted(
+        targets, key=lambda target: (not is_kernel(target, kernel_drv), target)
+    ):
+        name = store_name(target)
+        seconds = WATCHER.history.of(name).get("seconds")
+        before = f"took {duration(seconds)} last time" if seconds else "first time"
+        log(f"  • {name} ({before})")
+    if any(is_kernel(target, kernel_drv) for target in targets):
+        log(
+            "The kernel is compiled first, which usually takes hours. "
+            "Its progress is shown every 5 minutes."
+        )
+    for target in sorted(skipped):
+        name = store_name(target)
+        log(f"  ⏭ {name} is skipped: it failed before and has not changed since")
+        stats.packages.append((name, "skipped", 0, ""))
 
 
-def build_one(target: str, kernel_drv: str) -> tuple[str, int]:
-    is_kernel = target.split("^", 1)[0] == kernel_drv
+def is_kernel(target: str, kernel_drv: str) -> bool:
+    return target.split("^", 1)[0] == kernel_drv
+
+
+def build_one(target: str, kernel_drv: str) -> tuple[str, int, float, str]:
+    """Return the target, its exit status, the seconds it took and why it failed."""
+    kernel = is_kernel(target, kernel_drv)
     # Leave time within the six-hour job for modules and publishing. Realize
     # dev as well as out so modules never compile the kernel on their timer.
-    limit = "270m" if is_kernel else "45m"
-    log(f"• Building {target_name(target)} (timeout {limit})")
-    result = subprocess.run(
+    minutes = 270 if kernel else 45
+    name, started = store_name(target), time.monotonic()
+    log(f"▶ {name} started; it may take up to {duration(minutes * 60)}")
+    result = WATCHER.run(
         [
             "timeout",
             "--signal=TERM",
             "--kill-after=2m",
-            limit,
+            f"{minutes}m",
             "nix",
             "build",
             "--no-link",
             "--no-update-lock-file",
-            "--print-build-logs",
             "--option",
             "max-jobs",
             "1",
             "--option",
             "cores",
-            "0" if is_kernel else "2",
-            "--log-format",
-            "raw",
-            f"{kernel_drv}^*" if is_kernel else target,
-        ],
-        check=False,
+            "0" if kernel else "2",
+            f"{kernel_drv}^*" if kernel else target,
+        ]
     )
-    return target, result.returncode
+    reason = result.cause
+    if result.status in TIMED_OUT:
+        limit = duration(minutes * 60)
+        reason = f"Stopped at its time limit of {limit}. The last lines:\n{reason}"
+    if result.status:
+        error(reason or "Nix gave no reason", f"{name} did not build")
+    return target, result.status, time.monotonic() - started, reason
 
 
 def build_packages(targets: list[str], kernel_drv: str, stats: Stats) -> None:
@@ -691,31 +793,35 @@ def build_packages(targets: list[str], kernel_drv: str, stats: Stats) -> None:
         stats.failed = len(failures)
         return
     total = len(targets)
-    log(f"▶ Building {total} missing package derivations")
-    kernel_targets = [
-        target for target in targets if target.split("^", 1)[0] == kernel_drv
-    ]
+    heading(f"Build {total} package{'s' if total != 1 else ''}")
+    kernel_targets = [target for target in targets if is_kernel(target, kernel_drv)]
     # A module build can start the kernel as a dependency, then kill it when
     # its shorter timeout expires. Finish all kernel outputs before workers
     # start, and do not let them retry a failed or deliberately skipped kernel.
     if kernel_targets:
         stats.attempted += len(kernel_targets)
-        _, status = build_one(kernel_targets[0], kernel_drv)
+        kernel = store_name(kernel_targets[0])
+        _, status, seconds, reason = build_one(kernel_targets[0], kernel_drv)
+        state = "failed" if status else "built"
+        stats.packages.append((kernel, state, seconds, reason))
         if status:
             failures.update(kernel_targets)
             write_lines(NEXT_FAILURES, failures)
             stats.failed = len(failures)
-            warning(
-                f"{target_name(kernel_targets[0])} failed with exit code {status}; "
-                "remaining package builds deferred to avoid restarting the kernel"
-            )
+            if total > len(kernel_targets):
+                warning(
+                    f"{total - len(kernel_targets)} other packages were not tried, "
+                    "because some would compile the kernel again"
+                )
             return
         stats.succeeded += len(kernel_targets)
-        log(f"✓ Kernel outputs are ready: {target_name(kernel_targets[0])}")
+        log(
+            f"✓ [{len(kernel_targets)}/{total}] {kernel} is ready ({duration(seconds)})"
+        )
         targets = [target for target in targets if target not in kernel_targets]
-    elif any(target.split("^", 1)[0] == kernel_drv for target in failures):
+    elif any(is_kernel(target, kernel_drv) for target in failures):
         stats.failed = len(failures)
-        warning("Package builds deferred because the kernel is a remembered failure")
+        warning("Nothing was built: the kernel failed before and has not changed since")
         return
 
     stats.attempted += len(targets)
@@ -725,43 +831,47 @@ def build_packages(targets: list[str], kernel_drv: str, stats: Stats) -> None:
         }
         completed = len(kernel_targets)
         for future in as_completed(futures):
-            target, status = future.result()
+            target, status, seconds, reason = future.result()
             completed += 1
-            name = target_name(target)
+            name = store_name(target)
+            state = "failed" if status else "built"
+            stats.packages.append((name, state, seconds, reason))
             if status == 0:
                 stats.succeeded += 1
-                log(f"✓ [{completed}/{total}] {name}")
+                log(f"✓ [{completed}/{total}] {name} is ready ({duration(seconds)})")
                 continue
             failures.add(target)
-            warning(
-                f"[{completed}/{total}] {name} failed with exit code {status}"
-            )
+            log(f"✗ [{completed}/{total}] {name} failed ({duration(seconds)})")
     write_lines(NEXT_FAILURES, failures)
     stats.failed = len(failures)
 
 
 def build_system(stats: Stats) -> bool:
-    log("▶ Building the complete NixOS system")
-    status = subprocess.run(
+    heading("Put the whole system together")
+    started = time.monotonic()
+    result = WATCHER.run(
         [
             "nix",
             "build",
             f"{SYSTEM}.config.system.build.toplevel",
             "--no-link",
             "--no-update-lock-file",
-            "--print-build-logs",
             # Dependencies outside the package list must also have a build limit.
             "--timeout",
             "7200",
-            "--log-format",
-            "raw",
-        ],
-        check=False,
-    ).returncode
-    stats.system = "passed" if status == 0 else "failed"
-    if status == 0:
-        log("✓ Complete NixOS system build passed")
-    return status == 0
+        ]
+    )
+    took = duration(time.monotonic() - started)
+    if result.status:
+        stats.system = "❌ failed"
+        stats.packages.append(
+            ("The whole system", "failed", time.monotonic() - started, result.cause)
+        )
+        error(result.cause or "Nix gave no reason", "The whole system did not build")
+        return False
+    stats.system = f"✅ built in {took}"
+    log(f"✓ The whole system is ready ({took})")
+    return True
 
 
 def store_hash(path: str) -> str:
@@ -844,7 +954,7 @@ def current_build_paths(system_drv: str) -> set[str]:
 def prune_obsolete_cache(
     client: CacheClient, stats: Stats, package_paths: set[str], system_drv: str
 ) -> None:
-    with group("Prune obsolete cache objects"):
+    with group("Remove what the system no longer needs from the cache"):
         # The live set derives from the system derivation and flake.lock, and
         # only uploads add objects. If none of them changed, pruning is a no-op.
         status, body = client.read(PRUNED_SYSTEM_KEY)
@@ -856,7 +966,7 @@ def prune_obsolete_cache(
             and stats.generation == "current"
             and stats.uploaded == 0
         ):
-            log("✓ System and cache contents are unchanged since the last prune")
+            log("Nothing changed since the last time.")
             return
 
         status, body = client.read(EVALUATION_MANIFEST_KEY)
@@ -873,7 +983,7 @@ def prune_obsolete_cache(
         live_hashes = {
             store_hash(path) for path in build_paths | evaluation | package_paths
         }
-        log(f"• Preserving {len(live_hashes)} current runtime and build-time paths")
+        log(f"The system and its build tools are {len(live_hashes):,} packages.")
 
         objects = list_cache_objects(client)
         narinfos = {
@@ -892,10 +1002,6 @@ def prune_obsolete_cache(
         obsolete_narinfos = sorted(narinfos - set(active_narinfos))
         obsolete_nars = sorted(
             key for key in objects if NAR_KEY.fullmatch(key) and key not in active_nars
-        )
-        log(
-            f"• {len(obsolete_narinfos)} obsolete narinfos and "
-            f"{len(obsolete_nars)} unreferenced NARs"
         )
 
         # Withdraw stale narinfos before removing their archives. A failed batch
@@ -917,9 +1023,27 @@ def prune_obsolete_cache(
 
         client.upload_metadata(PRUNED_SYSTEM_KEY, system_drv + "\n")
         log(
-            f"✓ Removed {stats.pruned} obsolete R2 objects "
-            f"({readable_size(stats.pruned_bytes)})"
+            f"Removed {len(obsolete_narinfos):,} old packages "
+            f"({readable_size(stats.pruned_bytes)})."
         )
+
+
+def load_history(client: CacheClient) -> None:
+    """Earlier build times only make the log better, so never fail over them."""
+    try:
+        status, body = client.read(HISTORY_KEY)
+        WATCHER.history = History(body.decode() if status == 200 else "")
+    except (RuntimeError, UnicodeDecodeError) as exception:
+        warning(f"Earlier build times could not be read: {exception}")
+
+
+def save_history(client: CacheClient) -> None:
+    if not WATCHER.history.changed:
+        return
+    try:
+        client.upload_metadata(HISTORY_KEY, WATCHER.history.dump() + "\n")
+    except RuntimeError as exception:
+        warning(f"Build times could not be saved: {exception}")
 
 
 def run_pipeline() -> None:
@@ -943,35 +1067,41 @@ def run_pipeline() -> None:
     lock_digest = ""
     pipeline_error = None
     final_upload_error = None
+    log(f"Commit: {commit_title()}")
     try:
         lock_digest = check_generation(client, stats)
-        with group("Configure Nix cache inputs"):
+        load_history(client)
+        with group("Set up the caches of the configuration"):
             configure_nix()
-            log("✓ Loaded substituters and trusted keys from flake.nix")
         targets, kernel_drv, package_paths, system_drv, system_cached = (
             evaluate_targets(client, stats)
         )
         uploader = IncrementalUploader(client, stats, publish_lock)
         uploader.start()
+        WATCHER.start()
         build_packages(targets, kernel_drv, stats)
         failure_state_ready = True
         # Otherwise the system build retries failed/skipped packages, bypassing
         # their time limits and the persisted failure list.
         if stats.failed:
+            names = [name for name, state, *_ in stats.packages if state != "built"]
             raise RuntimeError(
-                f"{stats.failed} package derivations failed or remain skipped; "
-                "retry unchanged failures with the retry_failed workflow input"
+                f"Did not build: {listed(names)}\n"
+                "Later runs skip these until they change. "
+                "To try them again, start this workflow by hand."
             )
         if system_cached:
-            stats.system = "cached"
-            log("✓ Complete NixOS system is already available from substituters")
+            stats.system = "✅ was in the caches"
         elif not build_system(stats):
-            raise RuntimeError("complete NixOS system build failed")
+            raise RuntimeError("The whole system did not build")
     except Exception as exception:  # noqa: BLE001 - final upload must run on any failure.
         pipeline_error = exception
     finally:
+        WATCHER.stop()
+        heading("Finish the cache")
         if uploader is not None:
             uploader.stop()
+        save_history(client)
         try:
             publish(
                 client,
@@ -987,11 +1117,12 @@ def run_pipeline() -> None:
                 prune_obsolete_cache(client, stats, package_paths, system_drv)
                 client.upload_metadata(LOCK_DIGEST_KEY, lock_digest + "\n")
                 stats.generation = "current"
-                log(f"✓ Published cache generation {lock_digest[:12]}")
+                log("✓ The cache holds the whole system of this commit")
             except Exception as exception:  # noqa: BLE001 - report metadata upload failures.
                 final_upload_error = exception
         if pipeline_error is not None and final_upload_error is not None:
             warning(f"Final cache upload also failed: {final_upload_error}")
+        stats.error = str(pipeline_error or final_upload_error or "").split("\n")[0]
         stats.write_summary()
         client.close()
 

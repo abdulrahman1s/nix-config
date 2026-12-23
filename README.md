@@ -147,15 +147,21 @@ succeeds.
 Outputs available from other configured caches are substituted and are not
 uploaded to R2. CI also enables `always-allow-substitutes` so generated NixOS
 outputs can be reused instead of rebuilt on every run. Each direct package
-build has a 45-minute limit, while the kernel gets 120 minutes. Failed derivation
+build has a 45-minute limit, while the kernel gets 270 minutes. Failed derivation
 hashes are recorded privately in R2 so later runs can continue with the
 remaining packages without repeating known failures. A manually dispatched
-run can enable **Retry unchanged failures**;
+run tries them again unless its checkbox is cleared;
 changed derivations retry automatically because their store hashes change.
 Completed outputs are uploaded in one-minute batches while other
 packages are still building, followed by a final flush when the build step ends.
-The consolidated cache helper prints compact progress, expands logs for failed
-derivations, and writes the final counts to the GitHub Actions job summary.
+The log lists what has to be built, says every five minutes how far long builds
+are (judged by the last time, kept as `ci/build-history` in R2), and shows the
+end of the log and the likely cause for each failure. The job summary has a table
+of all packages; full logs of failed builds are attached to the run for 14 days.
+
+The [nightly updater](.github/workflows/update-nix-packages.yml) keeps the old app
+pins or the old flake inputs when the new ones do not evaluate, commits the
+rest, and ends as failed after caching so that the held-back part is noticed.
 
 Keep public bucket URLs and custom domains disabled. The Worker requires a
 read token for downloads and a separate write token for uploads. Its secrets

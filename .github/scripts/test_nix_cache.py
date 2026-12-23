@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from build_log import Result
 
 spec = importlib.util.spec_from_file_location(
     "nix_cache", Path(__file__).with_name("nix-cache.py")
@@ -37,9 +38,10 @@ class KernelBuildTests(unittest.TestCase):
             patcher = patch.object(cache, name, replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
-        patcher = patch.object(cache, "log")
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for name in ("log", "error", "warning", "heading"):
+            patcher = patch.object(cache, name)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.stats = cache.Stats()
 
     def test_kernel_finishes_before_parallel_packages(self):
@@ -54,7 +56,7 @@ class KernelBuildTests(unittest.TestCase):
             else:
                 self.assertTrue(kernel_ready.is_set())
                 workers.wait(timeout=5)
-            return target, 0
+            return target, 0, 1.0, ""
 
         with patch.object(cache, "build_one", side_effect=build):
             cache.build_packages([MODULE, OTHER, KERNEL_OUT], KERNEL, self.stats)
@@ -64,7 +66,9 @@ class KernelBuildTests(unittest.TestCase):
         self.assertEqual(cache.read_lines(cache.NEXT_FAILURES), set())
 
     def test_kernel_failure_defers_packages_without_remembering_them(self):
-        with patch.object(cache, "build_one", return_value=(KERNEL_OUT, 124)) as build:
+        with patch.object(
+            cache, "build_one", return_value=(KERNEL_OUT, 124, 1.0, "slow")
+        ) as build:
             cache.build_packages([MODULE, KERNEL_OUT, OTHER], KERNEL, self.stats)
         build.assert_called_once_with(KERNEL_OUT, KERNEL)
         self.assertEqual((self.stats.attempted, self.stats.failed), (1, 1))
@@ -80,20 +84,24 @@ class KernelBuildTests(unittest.TestCase):
 
     def test_cached_kernel_allows_modules_and_preserves_other_failures(self):
         cache.write_lines(cache.NEXT_FAILURES, {OTHER})
-        with patch.object(cache, "build_one", return_value=(MODULE, 0)) as build:
+        with patch.object(
+            cache, "build_one", return_value=(MODULE, 0, 1.0, "")
+        ) as build:
             cache.build_packages([MODULE], KERNEL, self.stats)
         build.assert_called_once_with(MODULE, KERNEL)
         self.assertEqual((self.stats.succeeded, self.stats.failed), (1, 1))
         self.assertEqual(cache.read_lines(cache.NEXT_FAILURES), {OTHER})
 
     def test_multiple_kernel_outputs_are_built_together_once(self):
-        with patch.object(cache, "build_one", return_value=(KERNEL_OUT, 0)) as build:
+        with patch.object(
+            cache, "build_one", return_value=(KERNEL_OUT, 0, 1.0, "")
+        ) as build:
             cache.build_packages([KERNEL_OUT, f"{KERNEL}^dev"], KERNEL, self.stats)
         build.assert_called_once_with(KERNEL_OUT, KERNEL)
         self.assertEqual((self.stats.attempted, self.stats.succeeded), (2, 2))
 
     def test_module_failure_is_remembered(self):
-        with patch.object(cache, "build_one", return_value=(MODULE, 1)):
+        with patch.object(cache, "build_one", return_value=(MODULE, 1, 1.0, "bad")):
             cache.build_packages([MODULE], KERNEL, self.stats)
         self.assertEqual(cache.read_lines(cache.NEXT_FAILURES), {MODULE})
         self.assertEqual((self.stats.attempted, self.stats.failed), (1, 1))
@@ -107,9 +115,9 @@ class KernelBuildTests(unittest.TestCase):
 
     def test_kernel_command_builds_all_outputs_with_full_cpu_budget(self):
         with patch.object(
-            cache.subprocess, "run", return_value=SimpleNamespace(returncode=0)
+            cache.WATCHER, "run", return_value=Result(0, [], "last line")
         ) as run:
-            self.assertEqual(cache.build_one(KERNEL_OUT, KERNEL), (KERNEL_OUT, 0))
+            self.assertEqual(cache.build_one(KERNEL_OUT, KERNEL)[:2], (KERNEL_OUT, 0))
         command = run.call_args.args[0]
         self.assertEqual(command[-1], f"{KERNEL}^*")
         self.assertEqual(command[command.index("--kill-after=2m") + 1], "270m")
@@ -118,9 +126,12 @@ class KernelBuildTests(unittest.TestCase):
 
     def test_module_command_keeps_its_shorter_limit(self):
         with patch.object(
-            cache.subprocess, "run", return_value=SimpleNamespace(returncode=124)
+            cache.WATCHER, "run", return_value=Result(124, [], "last line")
         ) as run:
-            self.assertEqual(cache.build_one(MODULE, KERNEL), (MODULE, 124))
+            target, status, _, reason = cache.build_one(MODULE, KERNEL)
+        self.assertEqual((target, status), (MODULE, 124))
+        self.assertIn("time limit of 45 min", reason)
+        self.assertIn("last line", reason)
         command = run.call_args.args[0]
         self.assertEqual(command[-1], MODULE)
         self.assertEqual(command[command.index("--kill-after=2m") + 1], "45m")
@@ -138,9 +149,7 @@ class KernelBuildTests(unittest.TestCase):
         client = SimpleNamespace(
             read=lambda key: (200, f"{KERNEL_OUT}\n{MODULE}\n".encode())
         )
-        plan = "\n".join(
-            f"  {target.split('^')[0]}" for target in (KERNEL_OUT, MODULE)
-        )
+        plan = "\n".join(f"  {target.split('^')[0]}" for target in (KERNEL_OUT, MODULE))
         for retry in ("false", "true"):
             with (
                 self.subTest(retry=retry),
@@ -163,6 +172,59 @@ class KernelBuildTests(unittest.TestCase):
             )
 
 
+class PublishTests(unittest.TestCase):
+    def test_archives_are_uploaded_before_the_narinfos_that_promise_them(self):
+        sent = []
+        client = SimpleNamespace(upload=lambda key, path: sent.append(key))
+        paths = [f"/nix/store/{number}-package" for number in range(9)]
+
+        def export(_paths, folder, _key):
+            folder.joinpath("nar").mkdir()
+            folder.joinpath("nix-cache-info").write_text("")
+            for number in range(9):
+                folder.joinpath("nar", f"{number}.nar.zst").write_text("content")
+                folder.joinpath(f"{number}.narinfo").write_text("")
+
+        stats = cache.Stats()
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(cache, "UPLOADED_PATHS", Path(folder) / "uploaded"),
+            patch.object(cache, "selected_built_paths", return_value=paths),
+            patch.object(cache, "export_paths", export),
+            patch.object(cache, "log"),
+            patch.dict(cache.os.environ, {"NIX_CACHE_SIGNING_KEY": "name:key"}),
+        ):
+            cache.publish(client, stats, threading.Lock(), include_failure_state=False)
+            uploaded = cache.read_lines(cache.UPLOADED_PATHS)
+        kinds = [key.endswith(".narinfo") for key in sent]
+        self.assertEqual(kinds, sorted(kinds))
+        self.assertEqual((len(sent), sum(kinds)), (19, 9))
+        self.assertEqual((stats.uploaded, stats.uploaded_bytes), (9, 63))
+        self.assertEqual(uploaded, set(paths))
+
+
+class SummaryTests(unittest.TestCase):
+    def test_summary_names_what_failed_and_why(self):
+        stats = cache.Stats()
+        stats.packages = [
+            ("fine-1.0", "built", 70, ""),
+            ("broken-2.0", "failed", 5, "error: no such header"),
+        ]
+        stats.error = "Did not build: broken-2.0"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "summary"
+            with (
+                patch.dict(cache.os.environ, {"GITHUB_STEP_SUMMARY": str(path)}),
+                patch.object(cache, "log"),
+            ):
+                stats.write_summary()
+            text = path.read_text()
+        self.assertTrue(text.startswith("### ❌ Did not build: broken-2.0"))
+        self.assertIn("error: no such header", text)
+        self.assertLess(text.index("| broken-2.0"), text.index("| fine-1.0"))
+        self.assertIn("1 min 10 s", text)
+
+
 class PostBuildHookTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -173,7 +235,10 @@ class PostBuildHookTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         env = patch.dict(
             cache.os.environ,
-            {"DRV_PATH": "/nix/store/a.drv", "OUT_PATHS": "/nix/store/a /nix/store/a-dev"},
+            {
+                "DRV_PATH": "/nix/store/a.drv",
+                "OUT_PATHS": "/nix/store/a /nix/store/a-dev",
+            },
         )
         env.start()
         self.addCleanup(env.stop)

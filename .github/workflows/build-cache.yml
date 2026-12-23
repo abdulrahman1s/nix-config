@@ -1,6 +1,8 @@
 name: Refresh NixOS cache
 
-run-name: Nix cache · ${{ github.event_name }} · ${{ github.ref_name }}
+run-name: >-
+  Nix cache · ${{ github.event.head_commit.message && 'new commit' ||
+  github.event_name == 'schedule' && 'daily check' || 'started by hand' }}
 
 on:
   push:
@@ -10,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       retry_failed:
-        description: Retry unchanged derivations that failed before
+        description: Try packages again that failed before and have not changed
         type: boolean
         default: true
   workflow_call:
@@ -33,18 +35,23 @@ concurrency:
   group: nixos-cache
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
-    name: Build and publish cache
+    name: Build what is missing
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Get the configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.repository.default_branch }}
-      - name: Test cache build scheduling
-        run: python3 -B -m unittest discover -s .github/scripts -p test_nix_cache.py -v
-      - name: Configure private cache access
+      - name: Test the CI scripts
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Sign in to the private cache
         env:
           NIX_CACHE_READ_TOKEN: ${{ secrets.NIX_CACHE_READ_TOKEN }}
         run: |
@@ -56,13 +63,15 @@ jobs:
       # Removing the largest unused toolchains (~20 GiB) adds headroom for
       # kernel builds. It runs in the background during evaluation; apt purges
       # and Docker pruning took minutes for only ~7 GiB more.
-      - name: Free disk space in the background
+      - name: Free disk space (goes on in the background)
         run: |
           nohup sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
             > /dev/null 2>&1 &
-      - name: Prepare post-build hook
-        run: install -m 0555 .github/scripts/nix-cache.py /tmp/record-nix-build
-      - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31
+      # Nix runs this after every build to note what has to be uploaded.
+      - name: Install the post-build hook
+        run: install -D -m 0555 -t /tmp/nix-cache-hook .github/scripts/{nix-cache,build_log}.py
+      - name: Install Nix
+        uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31
         with:
           extra_nix_config: |
             sandbox = true
@@ -71,12 +80,20 @@ jobs:
             max-jobs = 2
             cores = 2
             always-allow-substitutes = true
-            post-build-hook = /tmp/record-nix-build
+            post-build-hook = /tmp/nix-cache-hook/nix-cache.py
             netrc-file = /home/runner/.netrc
-      - name: Build and publish cache
+      - name: Build and upload
         env:
           RETRY_FAILED: ${{ inputs.retry_failed }}
           NIX_CACHE_SIGNING_KEY: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
           NIX_CACHE_WRITE_TOKEN: ${{ secrets.NIX_CACHE_WRITE_TOKEN }}
           NIX_CACHE_URL: https://abdulrahman1s-nix-cache.citizen6775.workers.dev
-        run: python3 .github/scripts/nix-cache.py
+        run: python3 -B .github/scripts/nix-cache.py
+      - name: Keep the full logs of failed builds
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-build-logs-${{ github.run_attempt }}
+          path: /tmp/nix-cache-build-logs/
+          if-no-files-found: ignore
+          retention-days: 14
