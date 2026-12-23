@@ -25,7 +25,7 @@ in
   programs.nix-ld.enable = true;
   programs.nix-ld.libraries = with pkgs; [
     libGL
-    libz
+    zlib
   ];
 
   programs.steam-cleaner.enable = true;
