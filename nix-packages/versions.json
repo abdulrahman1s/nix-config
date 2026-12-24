@@ -24,8 +24,8 @@
     "hash": "sha256-nl9gsFfOZJ/ez1g58RY4KWezu+gJKDrcW4CUUL+TjzU="
   },
   "claude": {
-    "version": "2.1.357",
-    "sha256": "c81b613497998c45b2e87dfb0416a35aefbe0656a7401a05b98d4b108032d2df"
+    "version": "2.1.358",
+    "sha256": "b6c7bb2d1f4e027908d26d995486368c4e28b394a9f2534d3dadfbc1660b3612"
   },
   "brave-origin": {
     "version": "1.101.68",
