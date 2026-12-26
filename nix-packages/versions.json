@@ -20,8 +20,8 @@
     "hash": "sha256-AQlHbcyikLErRvdASypdJDwSieQPPDTXePy9JvsIpdE="
   },
   "mangodisk": {
-    "version": "3.0.2",
-    "hash": "sha256-nl9gsFfOZJ/ez1g58RY4KWezu+gJKDrcW4CUUL+TjzU="
+    "version": "3.0.3",
+    "hash": "sha256-PoaQZ+m4xR3mwFy4DKMI8CfpOrJU+jAq+zmIBdtKMew="
   },
   "claude": {
     "version": "2.1.358",
