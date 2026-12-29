@@ -4,12 +4,12 @@
     "hash": "sha256-LLi8w5KrfVoY52e71zUPvYjUma2iXWunuq8z3BC3DLI="
   },
   "chatgpt": {
-    "version": "26.1218.51550",
-    "hash": "sha256-yyNjmfhOfHH1UHvzxfG+vtXh0j5pyUH/0zaJmgBEQgE="
+    "version": "26.1218.102019",
+    "hash": "sha256-G1G9SEyiwUj9e+4fECVNzpV1DcjIhT1uiqnBAHK26Qs="
   },
   "photocraft": {
-    "version": "0.24.6",
-    "hash": "sha256-tP4llN8UgaPCQ0js+qsmEehZT3Vzc7cJdfWAJjWieFk="
+    "version": "0.25.0",
+    "hash": "sha256-P6L9K9YbntdwOyp/q/f+N009vyMYOI/PMGBdB2OSA4w="
   },
   "filmcraft": {
     "version": "0.21.1",
