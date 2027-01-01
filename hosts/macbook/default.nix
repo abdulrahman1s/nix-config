@@ -128,6 +128,8 @@
         --replace-fail 'center = ["active_window"]' 'center = []' \
         --replace-fail 'thickness = 34' 'thickness = 33' \
         --replace-fail 'max_length = 300' 'max_length = 240' \
+        --replace-fail 'type = "abdulrahman1s/linux-snitch:traffic"' \
+                       $'type = "abdulrahman1s/linux-snitch:traffic"\nstyle = "plain"\nicon = false' \
         --replace-fail 'margin_edge = 4' 'margin_edge = 0' \
         --replace-fail $'auto_hide = true\nauto_hide_delay_ms' $'auto_hide = false\nauto_hide_delay_ms' \
         --replace-fail '"media", "bongocat"]' '"media"]' \
