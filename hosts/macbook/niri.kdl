@@ -20,10 +20,10 @@ layout {
     }
 }
 
-// The PC's mouse cursor (cursors.nix). On this dense screen 40 is as large as 24 there: 9 mm.
+// The PC's mouse cursor (cursors.nix), a little larger than there, as this screen is denser.
 cursor {
     xcursor-theme "We10XOS-cursors-hidpi"
-    xcursor-size 40
+    xcursor-size 28
 }
 
 input {

@@ -13,7 +13,7 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [ librsvg xcursorgen ];
   buildPhase = ''
     cd src
-    for size in 24 36 48 72 96 120 144; do
+    for size in 24 36 48 72 84 96 120 144; do
       mkdir -p png/$size
       for svg in svg/*.svg; do
         name=$(basename "$svg" .svg)
@@ -25,8 +25,8 @@ stdenvNoCC.mkDerivation {
     for config in config/*.cursor; do
       # The lines of size 24, once for every size, with the hot spot moved along.
       awk '$1 == 24 { line[n++] = $0 }
-        END { split("24 36 48 72 96 120 144", sizes)
-          for (s = 1; s <= 7; s++) for (i = 0; i < n; i++) {
+        END { split("24 36 48 72 84 96 120 144", sizes)
+          for (s = 1; s <= 8; s++) for (i = 0; i < n; i++) {
             split(line[i], f); z = sizes[s]; sub(/^x1\//, "", f[4])
             print z, int(f[2] * z / 24), int(f[3] * z / 24), "png/" z "/" f[4], f[5] } }' \
         "$config" > scaled.cursor
