@@ -442,11 +442,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798782194,
-        "narHash": "sha256-9CNdTpOTJHWMKxgSl9ariP32HrphmDYHIW0aj3TVyPc=",
+        "lastModified": 1798791495,
+        "narHash": "sha256-T4MJGbUc+KmVDO0oZPSki1rVXbLMkiwlKf3zXL64JsQ=",
         "owner": "abdulrahman1s",
         "repo": "nixbox",
-        "rev": "ca0836e9a9dd797c47eea75db8895f674fbc027f",
+        "rev": "f29ec24d9f50f66985501e8188778aa197a6e680",
         "type": "github"
       },
       "original": {
