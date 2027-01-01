@@ -225,7 +225,6 @@ in
   # ── Noctalia (panel/shell for niri) ──────────────────────
   environment.systemPackages = [
     noctaliaPackage
-    pkgs.evtest
     pkgs.wl-clipboard
     pkgs.xwayland-satellite
     pkgs.adw-gtk3

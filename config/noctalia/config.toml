@@ -277,7 +277,7 @@ capsule_fill = "surface_container"
 capsule_opacity = 1.0
 capsule_border = ""
 hover_highlight = true
-start = ["launcher", "workspaces", "clock", "ai_usage", "ai_usage_personal", "media", "bongocat"]
+start = ["launcher", "workspaces", "clock", "ai_usage", "ai_usage_personal", "media"]
 center = ["active_window"]
 end = ["tray", "snitch", "keyboard_layout", "clipboard", "battery", "airpods", "wireview", "privacy", "screenshot", "volume", "control-center", "session"]
 
@@ -331,7 +331,7 @@ type = "notification"
 type = "power_profile"
 
 [plugins]
-enabled = ["noctalia/screen_recorder", "noctalia/bongocat", "harveywuk/airpods", "systemconf/wireview", "tordex/nvtop", "felipeartur/ai-usagebar", "davinci13/containers", "abdulrahman1s/linux-snitch"]
+enabled = ["noctalia/screen_recorder", "harveywuk/airpods", "systemconf/wireview", "tordex/nvtop", "felipeartur/ai-usagebar", "davinci13/containers", "abdulrahman1s/linux-snitch"]
 auto_update = "none"
 
 [[plugins.source]]
@@ -402,15 +402,6 @@ type = "felipeartur/ai-usagebar:bar"
 vendor = "openai"
 account = "personal"
 visualization = "gauge"
-
-[widget.bongocat]
-type = "noctalia/bongocat:cat"
-input_devices = ["/dev/input/by-id/keyd-virtual-keyboard-event*"]
-executable_path = "/run/current-system/sw/bin/evtest"
-audio_spectrum = true
-tappy_mode = true
-rave_mode = false
-use_mpris_filter = false
 
 [widget.snitch]
 type = "abdulrahman1s/linux-snitch:traffic"
