@@ -49,7 +49,9 @@ in
         # For Ctrl+Alt+Delete (modules/task-window.nix): `spawn "socket:NAME"` sends a
         # message to a running program instead of starting one.
         inputs.task-window.lib.niriPatch
-      ];
+      ]
+      # Three fingers on the trackpad act once instead of dragging the view along.
+      ++ lib.optional isMac ./niri-swipe-trigger.patch;
       # niri's tests compile all of it a second time. Turn them on again to check
       # the patches after a niri update that changes the code around them.
       doCheck = false;
@@ -83,6 +85,14 @@ in
             release { switch-layout "next"; }
         }
   '' + ''
+    }
+  '' + lib.optionalString (!isMac) ''
+
+    // The screen waits for a full-screen game's next picture. Not always on: an OLED screen can
+    // flicker with it, mostly in dark pictures. Films divide evenly into 240 Hz without it.
+    window-rule {
+        exclude app-id=r#"^(brave-.*|mpv|stremio)$"#
+        variable-refresh-rate "fullscreen-only"
     }
   '';
 

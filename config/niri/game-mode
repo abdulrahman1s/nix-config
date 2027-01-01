@@ -18,7 +18,11 @@ block_scroll_binds() {
         for mods in Mod Shift Mod+Shift Mod+Ctrl; do
             for direction in Down Up; do
                 echo "    $mods+WheelScroll$direction cooldown-ms=150 { spawn \"true\"; }"
-                echo "    $mods+TouchpadScroll$direction cooldown-ms=150 { spawn \"true\"; }"
+            done
+        done
+        for mods in Mod Shift Mod+Shift Mod+Ctrl; do
+            for direction in Down Up Left Right; do
+                echo "    $mods+TouchpadScroll$direction cooldown-ms=250 { spawn \"true\"; }"
             done
         done
         echo "}"

@@ -131,6 +131,19 @@
   # Parts of ~/.config that differ. The rest is linked to config/, as on the PC.
   hjem.users.${username}.xdg.config.files = {
     "niri/host.kdl".source = ./niri.kdl;
+    # Battery saving also halves the refresh rate. Noctalia merges this with its config.toml.
+    "noctalia/battery-saving.toml".source = (pkgs.formats.toml { }).generate "battery-saving.toml" {
+      hooks = lib.genAttrs [ "started" "power_profile_changed" ] (_: "${pkgs.writeShellScript "refresh-rate" ''
+        case "$(powerprofilesctl get)" in
+          power-saver) rate=60.000 ;;
+          *) rate=120.000 ;;
+        esac
+        # Setting a mode blanks the screen for a moment, even if it is the current one.
+        niri msg --json outputs | ${lib.getExe pkgs.jq} -e --argjson rate "$rate" \
+          '."eDP-1" | .modes[.current_mode].refresh_rate == $rate * 1000' >/dev/null \
+          || niri msg output eDP-1 mode "3024x1964@$rate"
+      ''}");
+    };
     "noctalia/config.toml".source = lib.mkForce (pkgs.runCommandLocal "noctalia-config.toml" { } ''
       cp ${../../config/noctalia/config.toml} config.toml
       chmod +w config.toml

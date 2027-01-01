@@ -20,6 +20,7 @@ output "HDMI-A-1" {
 
 output "DP-2" {
     mode "3840x2160@239.991"
+    variable-refresh-rate on-demand=true // for games: see release-keys.kdl in modules/desktop.nix
     focus-at-startup
     scale 2.0
 }

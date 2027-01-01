@@ -1,0 +1,102 @@
+diff -ru a/src/input/mod.rs b/src/input/mod.rs
+--- a/src/input/mod.rs	2027-01-01 10:38:02.375433291 +0200
++++ b/src/input/mod.rs	2027-01-01 10:38:02.400818519 +0200
+@@ -4642,6 +4642,7 @@
+         if !self.niri.is_locked() {
+             if event.fingers() == 3 {
+                 self.niri.gesture_swipe_3f_cumulative = Some((0., 0.));
++                self.niri.gesture_swipe_3f_triggered = false;
+ 
+                 // We handled this event.
+                 return;
+@@ -4697,43 +4698,29 @@
+             }
+         }
+ 
+-        let is_overview_open = self.niri.layout.is_overview_open();
+-
++        // Not upstream: a three-finger swipe does not drag the view but acts once, with the same
++        // animation as a key. 80 is about two millimeters.
++        if self.niri.gesture_swipe_3f_triggered {
++            return;
++        }
+         if let Some((cx, cy)) = &mut self.niri.gesture_swipe_3f_cumulative {
+             *cx += delta_x;
+             *cy += delta_y;
+ 
+-            // Check if the gesture moved far enough to decide. Threshold copied from GNOME Shell.
+             let (cx, cy) = (*cx, *cy);
+-            if cx * cx + cy * cy >= 16. * 16. {
++            if cx * cx + cy * cy >= 80. * 80. {
+                 self.niri.gesture_swipe_3f_cumulative = None;
++                self.niri.gesture_swipe_3f_triggered = true;
+ 
+-                if let Some(output) = self.niri.output_under_cursor() {
+-                    if cx.abs() > cy.abs() {
+-                        let output_ws = if is_overview_open {
+-                            self.niri.workspace_under_cursor(true)
+-                        } else {
+-                            // We don't want to accidentally "catch" the wrong workspace during
+-                            // animations.
+-                            self.niri.output_under_cursor().and_then(|output| {
+-                                let mon = self.niri.layout.monitor_for_output(&output)?;
+-                                Some((output, mon.active_workspace_ref()))
+-                            })
+-                        };
+-
+-                        if let Some((output, ws)) = output_ws {
+-                            let ws_idx = self.niri.layout.find_workspace_by_id(ws.id()).unwrap().0;
+-                            self.niri
+-                                .layout
+-                                .view_offset_gesture_begin(&output, Some(ws_idx), true);
+-                        }
+-                    } else {
+-                        self.niri
+-                            .layout
+-                            .workspace_switch_gesture_begin(&output, true);
+-                    }
+-                }
++                let action = match (cx.abs() > cy.abs(), cx > 0., cy > 0.) {
++                    (true, true, _) => Action::FocusColumnRightUnderMouse,
++                    (true, false, _) => Action::FocusColumnLeftUnderMouse,
++                    (false, _, true) => Action::FocusWorkspaceDownUnderMouse,
++                    (false, _, false) => Action::FocusWorkspaceUpUnderMouse,
++                };
++                self.do_action(action, false, event.time());
+             }
++            return;
+         }
+ 
+         let timestamp = Duration::from_micros(event.time().micros());
+@@ -4793,7 +4780,11 @@
+     }
+ 
+     fn on_gesture_swipe_end<I: InputBackend>(&mut self, event: I::GestureSwipeEndEvent) {
+-        self.niri.gesture_swipe_3f_cumulative = None;
++        let was_3f = self.niri.gesture_swipe_3f_cumulative.take().is_some();
++        let triggered = std::mem::take(&mut self.niri.gesture_swipe_3f_triggered);
++        if was_3f || triggered {
++            return;
++        }
+ 
+         let mut handled = false;
+         let res = self.niri.layout.workspace_switch_gesture_end(Some(true));
+diff -ru a/src/niri.rs b/src/niri.rs
+--- a/src/niri.rs	2027-01-01 10:38:02.373320589 +0200
++++ b/src/niri.rs	2027-01-01 10:38:02.398732517 +0200
+@@ -444,6 +444,7 @@
+     pub pointer_constraint_position_hint: Option<Point<f64, Logical>>,
+     pub tablet_cursor_location: Option<Point<f64, Logical>>,
+     pub gesture_swipe_3f_cumulative: Option<(f64, f64)>,
++    pub gesture_swipe_3f_triggered: bool,
+     pub overview_scroll_swipe_gesture: ScrollSwipeGesture,
+     pub vertical_wheel_tracker: ScrollTracker,
+     pub horizontal_wheel_tracker: ScrollTracker,
+@@ -3139,6 +3140,7 @@
+             pointer_constraint_position_hint: None,
+             tablet_cursor_location: None,
+             gesture_swipe_3f_cumulative: None,
++            gesture_swipe_3f_triggered: false,
+             overview_scroll_swipe_gesture: ScrollSwipeGesture::new(),
+             vertical_wheel_tracker: ScrollTracker::new(120),
+             horizontal_wheel_tracker: ScrollTracker::new(120),
