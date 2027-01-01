@@ -7,6 +7,7 @@
 {
   imports = [
     ./hardware.nix
+    ./touch-id.nix
 
     ../../packages.nix
     ../../services/avahi.nix

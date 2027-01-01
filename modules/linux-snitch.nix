@@ -11,6 +11,7 @@
   services.linux-snitch = {
     enable = true;
     users = [ username ];
+    transparent = true; # like the panels of the bar
   };
 } // lib.optionalAttrs (!isMac) { # the Mac keeps its files anyway
   environment.persistence."/persist" = {

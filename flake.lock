@@ -373,11 +373,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798786773,
-        "narHash": "sha256-ssngFx9I4a/ENbmxzKpBPQ7/aPDgSKVtZ74RILRPoZI=",
+        "lastModified": 1798789526,
+        "narHash": "sha256-qh17fPtXySEOOnE0VKgjS8zoU8HtraOUVqMO8wkNwC0=",
         "owner": "abdulrahman1s",
         "repo": "linux-snitch",
-        "rev": "411e942272a5ca707684b172a49afee5a6cdd0f8",
+        "rev": "c1ccfc4141e61bdc3e0e7496f36801be8f6e41f1",
         "type": "github"
       },
       "original": {
