@@ -87,6 +87,8 @@ on the Mac, and the other way round.
 - No impermanence: nothing is emptied at boot, `/persist` does not exist.
 - Secrets are also encrypted to the Mac's SSH host key (`secrets/secrets.nix`), which is its
   `age.identityPaths`. After adding a secret or a recipient, encrypt again with `agenix --rekey`.
+- `hosts/macbook/copy-logins.sh`, run on the PC, copies the logins of Claude Code, Codex and Brave to the
+  Mac. It asks for `sudo` on both and replaces Brave's data there: only the user runs it.
 - Apps for both processors name their files in `assets` of `app.json` and have `hashes` in
   `versions.json`; `programs.nixbox.addedApps.exclude` keeps the PC's own apps off the Mac.
 - It has to be evaluated and built on the Mac (or ARM CI, `build-cache-arm.yml`): some packages
