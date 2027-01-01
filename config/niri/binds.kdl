@@ -103,6 +103,21 @@ binds {
     Mod+Ctrl+WheelScrollDown  cooldown-ms=150 { move-column-right; }
     Mod+Ctrl+WheelScrollUp    cooldown-ms=150 { move-column-left; }
 
+    // The same with two fingers on the MacBook's trackpad, also sideways. niri counts a step
+    // after a few millimetres, so the pause between steps is longer than for the wheel.
+    Mod+TouchpadScrollDown  cooldown-ms=250 { focus-column-right; }
+    Mod+TouchpadScrollUp    cooldown-ms=250 { focus-column-left; }
+    Mod+TouchpadScrollRight cooldown-ms=250 { focus-column-right; }
+    Mod+TouchpadScrollLeft  cooldown-ms=250 { focus-column-left; }
+    Shift+TouchpadScrollDown cooldown-ms=250 { focus-workspace-down; }
+    Shift+TouchpadScrollUp   cooldown-ms=250 { focus-workspace-up; }
+    Mod+Shift+TouchpadScrollDown cooldown-ms=250 { move-column-to-workspace-down; }
+    Mod+Shift+TouchpadScrollUp   cooldown-ms=250 { move-column-to-workspace-up; }
+    Mod+Ctrl+TouchpadScrollDown  cooldown-ms=250 { move-column-right; }
+    Mod+Ctrl+TouchpadScrollUp    cooldown-ms=250 { move-column-left; }
+    Mod+Ctrl+TouchpadScrollRight cooldown-ms=250 { move-column-right; }
+    Mod+Ctrl+TouchpadScrollLeft  cooldown-ms=250 { move-column-left; }
+
 
     // ─── Monitor ───
     Mod+Shift+Left       { focus-monitor-left; }

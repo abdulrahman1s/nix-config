@@ -5,9 +5,6 @@ let
     if isMac then pkgs.callPackage ../hosts/macbook/apple-gpu-nvml { } else package: _program: package;
   noctaliaPackage = showGpu inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default ".noctalia-wrapped";
   aiUsagebar = pkgs.addedApps.ai-usagebar;
-  niriSpawner = pkgs.runCommandCC "niri-spawner" { } ''
-    $CC -O2 -Wall -Wextra -Werror ${./niri-spawner.c} -o $out
-  '';
 in
 {
   services.xserver.xkb = {
@@ -45,24 +42,35 @@ in
   # ── Niri (scrollable tiling Wayland compositor) ──────────
   programs.niri = {
     enable = true;
-    package = pkgs.niri.overrideAttrs (old: {
+    package = pkgs.addedApps.niri.overrideAttrs (old: {
       # NIRI_NO_OPEN_ANIMATION below; niri has no rule for a single app.
       patches = (old.patches or [ ]) ++ [
         ./niri-no-open-animation.patch
-        # Every key that starts a program took 100 ms longer in a niri that had
-        # grown to 730 MB, as niri copied itself twice to start it.
-        ./niri-fast-spawn.patch
         # For Ctrl+Alt+Delete (modules/task-window.nix): `spawn "socket:NAME"` sends a
-        # message to a running program instead of starting one. Applies after the
-        # patch above.
+        # message to a running program instead of starting one.
         inputs.task-window.lib.niriPatch
       ];
-      env = (old.env or { }) // { NIRI_SPAWNER = "${niriSpawner}"; };
       # niri's tests compile all of it a second time. Turn them on again to check
       # the patches after a niri update that changes the code around them.
       doCheck = false;
     });
   };
+
+  # Keys that do something when they are pressed and released alone: Super (Command on the Mac)
+  # opens the overview, and Fn on the Mac changes between English and Arabic. Not in config/niri,
+  # whose files are used at once, also by a running niri older than 26.12, which refuses them.
+  environment.etc."niri/release-keys.kdl".text = ''
+    binds {
+        Mod {
+            release { toggle-overview; }
+        }
+  '' + lib.optionalString isMac ''
+        XF86Fn {
+            release { switch-layout "next"; }
+        }
+  '' + ''
+    }
+  '';
 
   # niri reads ~/.config/niri/config.kdl at startup — a symlink into this repo
   # created by nixos-activation.service (system.userActivationScripts.dotfiles).

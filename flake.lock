@@ -373,11 +373,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798789526,
-        "narHash": "sha256-qh17fPtXySEOOnE0VKgjS8zoU8HtraOUVqMO8wkNwC0=",
+        "lastModified": 1798790409,
+        "narHash": "sha256-3+ouPSX5vIhdaLGj44M8XFsao9wINtuScZf9OI7S3QU=",
         "owner": "abdulrahman1s",
         "repo": "linux-snitch",
-        "rev": "c1ccfc4141e61bdc3e0e7496f36801be8f6e41f1",
+        "rev": "34bbfdbba4267035a5721e93cae478d05e76fd25",
         "type": "github"
       },
       "original": {
@@ -749,11 +749,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798727076,
-        "narHash": "sha256-jBSpVD0XXoupJPDdI+Vl/G9BYGgJe3VISat2f5pF+Zc=",
+        "lastModified": 1798790700,
+        "narHash": "sha256-uitX87ToeAjYN7WpAIP2dQrsK5j1h7moua6NQC0o/dY=",
         "owner": "abdulrahman1s",
         "repo": "task-window",
-        "rev": "72890d129faa42346b50fa7b157e2875b2d9f55d",
+        "rev": "62b4491af9001ddd519be665f01248f8737e7a50",
         "type": "github"
       },
       "original": {
