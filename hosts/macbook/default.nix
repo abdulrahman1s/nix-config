@@ -63,6 +63,7 @@
     packages = with pkgs; [
       brightnessctl
       pavucontrol
+      (callPackage ./cursors.nix { })
     ];
   };
 
