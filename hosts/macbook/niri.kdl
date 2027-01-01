@@ -20,6 +20,20 @@ layout {
     }
 }
 
+// The file manager fills the screen, as the browser does.
+window-rule {
+    match app-id=r#"^org\.gnome\.Nautilus$"#
+    open-maximized true
+}
+
+// Floats, as on the PC, but nearly as large as the screen: its own size is for a window of the PC.
+window-rule {
+    match app-id=r#"^io\.missioncenter\.MissionCenter$"#
+    open-maximized-to-edges false // it asks for that if it was closed so
+    default-column-width { fixed 1200; }
+    default-window-height { fixed 760; }
+}
+
 // animations.kdl is made for the PC's 240 Hz. Here each animation has half as many pictures,
 // so it moves too far from one to the next: a little longer, and a softer start.
 animations {
