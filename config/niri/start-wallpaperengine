@@ -132,8 +132,14 @@ $outputs
 EOF
 
   set -- "$@" \
-    --set-property schemecolor=203,128,140 \
-    "$wallpaper"
+    --set-property schemecolor=203,128,140
+
+  # A picture of it for the overview (modules/desktop.nix). Delete it after changing the wallpaper.
+  still="$HOME/.local/state/noctalia/wallpaper-still.png"
+  if [ ! -e "$still" ] && [ -d "${still%/*}" ]; then
+    set -- "$@" --screenshot "$still" --screenshot-delay 60
+  fi
+  set -- "$@" "$wallpaper"
 
   linux-wallpaperengine "$@" &
   engine_pid="$!"

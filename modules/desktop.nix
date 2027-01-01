@@ -224,9 +224,23 @@ in
     linux-wallpaperengine
   ];
 
-  # Noctalia's user service searches ~/.local/bin before the system profiles.
-  hjem.users.${username}.files.".local/bin/ai-usagebar".source =
-    "${aiUsagebar}/bin/ai-usagebar";
+  hjem.users.${username} = {
+    # Noctalia's user service searches ~/.local/bin before the system profiles.
+    files.".local/bin/ai-usagebar".source = "${aiUsagebar}/bin/ai-usagebar";
+
+    # The wallpaper, blurred, around the workspaces in niri's overview. Noctalia merges this with
+    # its config.toml. Not in there, as that is used at once: a niri that has not read the rule for
+    # it in config/niri/rules.kdl would show it in front of the real wallpaper.
+    xdg.config.files."noctalia/overview-backdrop.toml".text = ''
+      [wallpaper.default]
+      path = "~/.local/state/noctalia/wallpaper-still.png" # made by start-wallpaperengine
+
+      [backdrop]
+      enabled = true
+      blur_intensity = 0.8
+      tint_intensity = 0.3
+    '';
+  };
 
   # Needed for nautilus to mount partitions
   services.udisks2.enable = true;

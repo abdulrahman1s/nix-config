@@ -133,11 +133,6 @@ interval_seconds = 300
 order = "random"
 recursive = true
 
-[backdrop]
-enabled = false
-blur_intensity = 0.4
-tint_intensity = 0.6
-
 [theme]
 mode = "dark"
 source = "custom"
