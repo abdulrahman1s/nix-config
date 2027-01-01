@@ -1,6 +1,9 @@
 { lib, pkgs, config, inputs, isMac, username, ... }:
 let
-  noctaliaPackage = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # These programs cannot read the Mac's GPU by themselves.
+  showGpu =
+    if isMac then pkgs.callPackage ../hosts/macbook/apple-gpu-nvml { } else package: _program: package;
+  noctaliaPackage = showGpu inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default ".noctalia-wrapped";
   aiUsagebar = pkgs.addedApps.ai-usagebar;
   niriSpawner = pkgs.runCommandCC "niri-spawner" { } ''
     $CC -O2 -Wall -Wextra -Werror ${./niri-spawner.c} -o $out
@@ -173,7 +176,7 @@ in
     gnome-logs
     baobab
     gparted
-    mission-center
+    (showGpu mission-center ".missioncenter-magpie-wrapped")
     gnome-pomodoro
     gnome-text-editor
     nautilus
@@ -189,14 +192,15 @@ in
     zbar # Barcode scanner
     grim
     jq
-    nvtop
+    (showGpu nvtop "nvtop")
     slurp
     wl-screenrec
 
     xdg-desktop-portal
     vicinae # Launcher
     ddcutil # External monitor brightness (DDC/CI)
-  ] ++ lib.optional (!isMac) linux-wallpaperengine; # x86 only
+    linux-wallpaperengine
+  ];
 
   # Noctalia's user service searches ~/.local/bin before the system profiles.
   hjem.users.${username}.files.".local/bin/ai-usagebar".source =

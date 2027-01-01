@@ -273,7 +273,7 @@ widget_spacing = 6
 shadow = false
 scale = 1.0
 capsule = true
-capsule_fill = "surface_variant"
+capsule_fill = "surface_container"
 capsule_opacity = 1.0
 capsule_border = ""
 hover_highlight = true
@@ -385,17 +385,13 @@ hide_when_no_media = false
 type = "felipeartur/ai-usagebar:bar"
 vendor = "openai"
 account = "business"
-show_name = true
 visualization = "gauge"
-extras = "countdown"
 
 [widget.ai_usage_personal]
 type = "felipeartur/ai-usagebar:bar"
 vendor = "openai"
 account = "personal"
-show_name = true
 visualization = "gauge"
-extras = "countdown"
 
 [widget.bongocat]
 type = "noctalia/bongocat:cat"
@@ -436,7 +432,7 @@ pin6 = true
 [widget.active_window]
 max_length = 40
 display = "icon_and_text"
-title_scroll = "never"
+title_scroll = "none"
 
 [widget.tray]
 pinned = ["steam"]
@@ -468,7 +464,7 @@ label_format = "total_only" # "9 / 11" does not fit a vertical bar
 hide_inactive = false
 icon_spacing = 4
 active_color = "primary"
-inactive_color = "outline"
+inactive_color = "outline_variant"
 
 [widget.screenshot]
 

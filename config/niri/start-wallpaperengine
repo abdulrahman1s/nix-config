@@ -20,6 +20,72 @@ last_total=0
 last_idle=0
 busy=0
 
+# The MacBook saves its battery too: there the wallpaper also stands still while windows
+# cover the screen or the power saver is on, and sooner when the CPU is busy.
+laptop=""
+covered=0
+covered_file="${XDG_RUNTIME_DIR:-/tmp}/wallpaper-covered"
+watcher_pid=""
+if [ "${NIXOS_CONFIGURATION:-}" = macbook ]; then
+  laptop=1
+  pause_percent=50
+  resume_percent=35
+fi
+
+# Writes 1 to covered_file while every screen is covered, otherwise 0. niri reports each
+# change by itself, so nothing runs while the windows stay as they are.
+watch_covered() {
+  echo 0 > "$covered_file"
+  screens="$(niri msg --json outputs | jq -c 'map_values(.logical.width? // empty)')" || return 0
+  niri msg --json event-stream 2>/dev/null \
+    | jq --unbuffered -n --argjson screens "$screens" '
+        # The columns of a workspace side by side, or one window that is as wide.
+        def covers($width):
+          ([.[] | select(.layout.pos_in_scrolling_layout)]
+            | group_by(.layout.pos_in_scrolling_layout[0])
+            | map(map(.layout.tile_size[0]) | max) | add // 0) >= 0.9 * $width
+          or any(.[]; .layout.tile_size[0] >= 0.9 * $width and .layout.tile_size[1] >= 0.45 * $width);
+        def all_covered:
+          . as $now
+          | [$now.workspaces[] | select(.is_active and $screens[.output // ""])]
+          | length > 0 and all(.[]; . as $space
+              | [$now.windows[] | select(.workspace_id == $space.id)] | covers($screens[$space.output]));
+        foreach inputs as $event ({workspaces: {}, windows: {}};
+          if $event.WorkspacesChanged then
+            .workspaces = ($event.WorkspacesChanged.workspaces | map({key: "\(.id)", value: .}) | from_entries)
+          elif $event.WorkspaceActivated then
+            $event.WorkspaceActivated.id as $id | .workspaces["\($id)"].output as $output
+            | .workspaces |= map_values(if .output == $output then .is_active = (.id == $id) else . end)
+          elif $event.WindowsChanged then
+            .windows = ($event.WindowsChanged.windows | map({key: "\(.id)", value: .}) | from_entries)
+          elif $event.WindowOpenedOrChanged then
+            $event.WindowOpenedOrChanged.window as $window | .windows["\($window.id)"] = $window
+          elif $event.WindowClosed then
+            del(.windows["\($event.WindowClosed.id)"])
+          elif $event.WindowLayoutsChanged then
+            reduce $event.WindowLayoutsChanged.changes[] as [$id, $layout] (.;
+              if .windows["\($id)"] then .windows["\($id)"].layout = $layout else . end)
+          else . end;
+          if all_covered then 1 else 0 end)
+      ' 2>/dev/null \
+    | while read -r state; do
+        [ "$state" = "${last_state:-}" ] || echo "$state" > "$covered_file"
+        last_state="$state"
+      done
+}
+
+# Sets saving while the wallpaper should stand still to save the battery.
+check_saving() {
+  saving=""
+  [ -n "$laptop" ] || return 0
+  read -r covered 2>/dev/null < "$covered_file" || covered=0
+  profile=""
+  read -r profile 2>/dev/null < /sys/class/platform-profile/platform-profile-0/profile || true
+  case "$covered:$profile" in
+    1:* | *:low-power) saving=1 ;;
+  esac
+}
+
 active_outputs() {
   json="$(niri msg --json outputs 2>/dev/null)" || return 1
   parsed="$(
@@ -91,8 +157,15 @@ pause_or_resume() {
   measure_cpu
   [ -n "$engine_pid" ] || return 0
   age=$((age + 1))
+  check_saving
 
-  if [ -z "$paused" ]; then
+  if [ -n "$saving" ]; then
+    if [ -z "$paused" ] && [ "$age" -gt "$settle_ticks" ]; then
+      kill -STOP "$engine_pid" 2>/dev/null || return 0
+      paused=1
+    fi
+    calm="$calm_ticks" # moves again as soon as the screen is free
+  elif [ -z "$paused" ]; then
     if [ "$busy" -ge "$pause_percent" ] && [ "$age" -gt "$settle_ticks" ]; then
       kill -STOP "$engine_pid" 2>/dev/null || return 0
       paused=1
@@ -116,10 +189,19 @@ restart_wallpaperengine() {
 
 cleanup() {
   stop_wallpaperengine
+  # The watcher is a pipe of several programs, in a group of its own.
+  [ -z "$watcher_pid" ] || kill -- "-$watcher_pid" 2>/dev/null || true
 }
 
 trap 'cleanup; exit 0' INT TERM
 trap cleanup EXIT
+
+if [ -n "$laptop" ]; then
+  set -m
+  watch_covered &
+  watcher_pid="$!"
+  set +m
+fi
 
 measure_cpu # the first call only sets the baseline
 while :; do
