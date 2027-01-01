@@ -71,3 +71,4 @@ notify-on-command-finish-after = 10s
 # The shell, started before other programs (terminal/ghostty.nix). Not there in
 # the recovery system, which uses the normal one.
 config-file = ?/etc/ghostty/shell
+config-file = ?/etc/ghostty/host

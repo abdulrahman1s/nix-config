@@ -122,6 +122,9 @@
     keyProtection = "host";
   };
 
+  # Included by config/ghostty/config, whose size is for the PC's large screen.
+  environment.etc."ghostty/host".text = "font-size = 16\n";
+
   # Read by config/justfile.
   environment.sessionVariables.NIXOS_CONFIGURATION = "macbook";
 
