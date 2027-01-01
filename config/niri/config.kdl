@@ -51,9 +51,9 @@ screenshot-path "~/Pictures/Screenshots from %Y-%m-%d %H-%M-%S.png"
 
 include "rules.kdl"
 include "binds.kdl"
-include optional=true "/etc/niri/release-keys.kdl" // modules/desktop.nix: older versions of niri refuse it.
 include optional=true "game-mode-binds.kdl" // Written by game-mode; must follow binds.kdl.
 include "input.kdl"
+include optional=true "/etc/niri/release-keys.kdl" // modules/desktop.nix; must follow input.kdl.
 include "layout.kdl"
 include "animations.kdl"
 include optional=true "host.kdl" // Only on the Mac: hosts/macbook/niri.kdl.

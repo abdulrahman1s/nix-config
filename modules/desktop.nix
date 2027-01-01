@@ -57,12 +57,26 @@ in
   };
 
   # Keys that do something when they are pressed and released alone: Super (Command on the Mac)
-  # opens the overview, and Fn on the Mac changes between English and Arabic. Not in config/niri,
-  # whose files are used at once, also by a running niri older than 26.12, which refuses them.
+  # opens the overview; Alt+Shift, and Fn on the Mac, change between English and Arabic. Not in
+  # config/niri, whose files are used at once, also by a running niri older than 26.12, which
+  # refuses them. `options ""` turns off Alt+Shift in input.kdl, which is for that niri: there,
+  # programs never get shortcuts with Alt+Shift without the language changing too.
   environment.etc."niri/release-keys.kdl".text = ''
+    input {
+        keyboard {
+            xkb {
+                layout "us,ara"
+                options ""
+            }
+        }
+    }
+
     binds {
         Mod {
             release { toggle-overview; }
+        }
+        Alt+Shift {
+            release { switch-layout "next"; }
         }
   '' + lib.optionalString isMac ''
         XF86Fn {
