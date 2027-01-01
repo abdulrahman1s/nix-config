@@ -20,10 +20,10 @@ layout {
     }
 }
 
-// The PC's mouse cursor, which is in ~/.icons.
+// The PC's mouse cursor (~/.icons). On this dense screen 40 is as large as 24 there: 9 mm.
 cursor {
     xcursor-theme "We10XOS-cursors"
-    xcursor-size 24
+    xcursor-size 40
 }
 
 input {
