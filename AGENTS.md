@@ -83,7 +83,8 @@ make that nixpkgs follow ours. What both computers need is imported from the sha
 the modules tell them apart by the argument `isMac`. Keep the PC's system unchanged when working
 on the Mac, and the other way round.
 
-- Left out by choice: recovery, WireView, Waydroid, semantic search, Podman, Docker, games.
+- Left out by choice: recovery, WireView, Waydroid, semantic search, Podman, Docker, and games
+  other than Steam, which is Aurora's ARM version.
 - No impermanence: nothing is emptied at boot, `/persist` does not exist.
 - Secrets are also encrypted to the Mac's SSH host key (`secrets/secrets.nix`), which is its
   `age.identityPaths`. After adding a secret or a recipient, encrypt again with `agenix --rekey`.

@@ -1,5 +1,5 @@
 # Left out on purpose: recovery, WireView, Waydroid, semantic search, Podman and Docker,
-# games, and what is tied to the PC's network card or graphics card.
+# the PC's other game programs, and what is tied to the PC's network card or graphics card.
 #
 # Nothing is emptied at boot here, unlike on the PC: system/impermanence.nix is not used.
 { config, hostname, lib, pkgs, username, ... }:
@@ -103,6 +103,14 @@
     "vm.watermark_boost_factor" = 0;
   };
 
+  # Native exception, as on the PC: Steam makes its own sandbox for each game. Aurora replaces
+  # the client with Valve's for ARM, which the first start downloads, and adds a Proton for it.
+  # Not modules/gaming.nix: its drivers, overlays and compatibility tools are for the PC.
+  programs.steam = {
+    enable = true;
+    package = pkgs.steam.override { extraArgs = "-system-composer"; }; # as in modules/gaming.nix
+  };
+
   # The clipboard shared with the iPhone. Pair with `iclip-setup`.
   services.iclip = {
     enable = true;
@@ -137,7 +145,6 @@
         --replace-fail '"systemconf/wireview", ' "" \
         --replace-fail ', "davinci13/containers"' "" \
         --replace-fail '"vicinae-semantic-search", ' "" \
-        --replace-fail '"steam", ' "" \
         --replace-fail 'fingerprint = false' $'fingerprint = true\nlock_before_suspend = true'
       # Without input: dark after 5 minutes, locked a minute later, and asleep after 15, but
       # only on battery, so that builds and SSH go on while it charges. A playing video
