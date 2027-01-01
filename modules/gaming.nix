@@ -1,4 +1,4 @@
-{ config, pkgs, username, ... }:
+{ config, inputs, lib, pkgs, username, ... }:
 let
   aulaF75RgbMonitor = pkgs.writeText "aula-f75-rgb-monitor.py" (
     builtins.readFile ./aula-f75-rgb-monitor.py
@@ -50,6 +50,13 @@ in
   # Native exception: Zaun (formerly EasyPlay) builds its own per-game bubblewrap sandbox and runs the
   # unwrapped umu-launcher from its package; a NixPak wrapper would nest namespaces.
   programs.zaun.enable = true;
+  # Zaun's bindgen 0.71.1 makes empty structs of FFmpeg's with libclang 22 and newer, the default of nixpkgs.
+  # Not needed any more once `rusty_ffmpeg` in Zaun's Cargo.lock uses bindgen 0.72.1 or newer.
+  programs.zaun.package = inputs.zaun.packages.${pkgs.stdenv.hostPlatform.system}.zaun.overrideAttrs (old: {
+    nativeBuildInputs = lib.filter (input: lib.getName input != "rust-bindgen-hook") old.nativeBuildInputs ++ [
+      (pkgs.rustPlatform.bindgenHook.override { clang = pkgs.llvmPackages_21.clang; })
+    ];
+  });
   # Keeps Zaun loaded without a window so an opened .exe starts at once.
   programs.zaun.backgroundService.enable = true;
   # Zaun updates itself from its GitHub releases, like Steam (nix-ld runs its builds).
