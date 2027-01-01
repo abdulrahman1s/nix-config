@@ -279,7 +279,7 @@ capsule_border = ""
 hover_highlight = true
 start = ["launcher", "workspaces", "clock", "ai_usage", "ai_usage_personal", "media", "bongocat"]
 center = ["active_window"]
-end = ["tray", "keyboard_layout", "clipboard", "battery", "airpods", "wireview", "privacy", "screenshot", "volume", "control-center", "session"]
+end = ["tray", "snitch", "keyboard_layout", "clipboard", "battery", "airpods", "wireview", "privacy", "screenshot", "volume", "control-center", "session"]
 
 [dock]
 enabled = true
@@ -331,7 +331,7 @@ type = "notification"
 type = "power_profile"
 
 [plugins]
-enabled = ["noctalia/screen_recorder", "noctalia/bongocat", "harveywuk/airpods", "systemconf/wireview", "tordex/nvtop", "felipeartur/ai-usagebar", "davinci13/containers"]
+enabled = ["noctalia/screen_recorder", "noctalia/bongocat", "harveywuk/airpods", "systemconf/wireview", "tordex/nvtop", "felipeartur/ai-usagebar", "davinci13/containers", "abdulrahman1s/linux-snitch"]
 auto_update = "none"
 
 [[plugins.source]]
@@ -350,6 +350,12 @@ enabled = true
 name = "systemconf"
 kind = "path"
 location = "~/system-conf/config/noctalia-plugins"
+enabled = true
+
+[[plugins.source]]
+name = "linux-snitch" # modules/linux-snitch.nix
+kind = "path"
+location = "/run/current-system/sw/share/noctalia-plugins"
 enabled = true
 
 [plugin_settings."davinci13/containers"]
@@ -401,6 +407,9 @@ audio_spectrum = true
 tappy_mode = true
 rave_mode = false
 use_mpris_filter = false
+
+[widget.snitch]
+type = "abdulrahman1s/linux-snitch:traffic"
 
 [widget.wireview]
 type = "systemconf/wireview:power"

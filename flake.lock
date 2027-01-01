@@ -366,6 +366,26 @@
         "type": "github"
       }
     },
+    "linux-snitch": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798786773,
+        "narHash": "sha256-ssngFx9I4a/ENbmxzKpBPQ7/aPDgSKVtZ74RILRPoZI=",
+        "owner": "abdulrahman1s",
+        "repo": "linux-snitch",
+        "rev": "411e942272a5ca707684b172a49afee5a6cdd0f8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "abdulrahman1s",
+        "repo": "linux-snitch",
+        "type": "github"
+      }
+    },
     "nix-cachyos-kernel": {
       "inputs": {
         "flake-compat": "flake-compat_2",
@@ -638,6 +658,7 @@
         "iclip": "iclip",
         "impermanence": "impermanence",
         "kammil": "kammil",
+        "linux-snitch": "linux-snitch",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nixbox": "nixbox",
         "nixos-hardware": "nixos-hardware",

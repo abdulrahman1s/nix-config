@@ -18,8 +18,10 @@ let
   nvidia = pkgs.stdenv.hostPlatform.isx86_64;
   vsr = integrations && nvidia; # RTX video
 
+  # WaylandUnscaledTouchpadScrolling: otherwise the MacBook's touchpad scrolls in steps
+  # twelve times as large as the movement. With it, pages follow the fingers as GTK apps do.
   chromiumWaylandArgs = [
-    "--enable-features=UseOzonePlatform,WaylandWindowDecorations${lib.optionalString nvidia ",VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,VaapiOnNvidiaGPUs"}"
+    "--enable-features=UseOzonePlatform,WaylandWindowDecorations${lib.optionalString nvidia ",VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,VaapiOnNvidiaGPUs"}${lib.optionalString (!nvidia) ",WaylandUnscaledTouchpadScrolling"}"
     "--ozone-platform-hint=auto"
   ] ++ lib.optionals nvidia [
     # Keep NVIDIA's accelerated video path available to the browser.

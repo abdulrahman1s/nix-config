@@ -20,6 +20,7 @@
       ./modules/net-balancer.nix
       ./modules/task-window.nix
       ./modules/iclip.nix
+      ./modules/linux-snitch.nix
       ./modules/clef-watch.nix
       ./modules/steam-updates.nix
       ./modules/nixbox.nix

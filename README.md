@@ -64,6 +64,8 @@ not get far:
 - [Kammil](https://github.com/abdulrahman1s/kammil): AI autocomplete in every app
 - [Task Window](https://github.com/abdulrahman1s/task-window): Ctrl+Alt+Delete, but it helps
 - [iclip](https://github.com/abdulrahman1s/iclip): one clipboard for the PC and my iPhone
+- [Linux Snitch](https://github.com/abdulrahman1s/linux-snitch): which programs connect to the
+  internet, and whether they may
 - [steam-cleaner](https://github.com/abdulrahman1s/steam-cleaner): deletes leftovers in Steam game folders
 
 ## How I use it

@@ -1,11 +1,29 @@
 // What the MacBook has that the PC does not. Included last by config/niri/config.kdl.
 
-// Every pixel of the panel, with two of them for one: 1512x982, as macOS has it by
-// default. For more space at the cost of some sharpness: scale 1.75 (1728x1122).
+// Every pixel of the panel. Text and windows are 12 % larger (1344x873) than in macOS, whose
+// default is 2.0 (1512x982). After changing the scale, set the bar's thickness in default.nix
+// to 74 divided by it: the height of the notch.
 output "eDP-1" {
     mode "3024x1964@120"
-    scale 2.0
+    scale 2.25
     focus-at-startup
+}
+
+// The screen is small: windows reach almost to its edges, and the next one does not peek in.
+layout {
+    gaps 4
+    struts {
+        left 0
+        right 0
+        top 0
+        bottom 0
+    }
+}
+
+// The PC's mouse cursor, which is in ~/.icons.
+cursor {
+    xcursor-theme "We10XOS-cursors"
+    xcursor-size 24
 }
 
 input {

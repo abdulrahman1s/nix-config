@@ -58,6 +58,9 @@
     iclip.url = "github:abdulrahman1s/iclip";
     iclip.inputs.nixpkgs.follows = "nixpkgs";
 
+    linux-snitch.url = "github:abdulrahman1s/linux-snitch";
+    linux-snitch.inputs.nixpkgs.follows = "nixpkgs";
+
     # NixOS for Apple Silicon (hosts/macbook). It keeps its own nixpkgs: with that its
     # kernel and drivers come from its cache instead of being compiled.
     aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
@@ -175,6 +178,7 @@
           kammil.nixosModules.default
           inputs.task-window.nixosModules.default
           inputs.iclip.nixosModules.default
+          inputs.linux-snitch.nixosModules.default
           impermanence.nixosModules.impermanence
           hjem.nixosModules.default
           {
