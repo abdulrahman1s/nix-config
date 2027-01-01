@@ -79,13 +79,22 @@ input {
     }
 }
 
-// Also work while the screen is locked.
+// The PC's Ctrl+Alt+Delete without fn: the Mac's Delete key is Backspace.
 binds {
-    XF86MonBrightnessUp   allow-when-locked=true { spawn "noctalia" "msg" "brightness-up"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "noctalia" "msg" "brightness-down"; }
-    XF86KbdBrightnessUp   allow-when-locked=true { spawn "noctalia" "msg" "keyboard-backlight-up"; }
-    XF86KbdBrightnessDown allow-when-locked=true { spawn "noctalia" "msg" "keyboard-backlight-down"; }
+    Ctrl+Alt+BackSpace hotkey-overlay-title=null allow-inhibiting=false repeat=false { spawn "socket:task-window"; }
+
+    // Also work while the screen is locked.
+    XF86MonBrightnessUp   allow-when-locked=true { spawn-sh "linux-island msg brightness up 2>/dev/null || noctalia msg brightness-up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "linux-island msg brightness down 2>/dev/null || noctalia msg brightness-down"; }
+    XF86KbdBrightnessUp   allow-when-locked=true { spawn-sh "linux-island msg keyboard up 2>/dev/null || noctalia msg keyboard-backlight-up"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn-sh "linux-island msg keyboard down 2>/dev/null || noctalia msg keyboard-backlight-down"; }
     XF86AudioPlay         allow-when-locked=true repeat=false { spawn "noctalia" "msg" "media" "toggle"; }
     XF86AudioNext         allow-when-locked=true repeat=false { spawn "noctalia" "msg" "media" "next"; }
     XF86AudioPrev         allow-when-locked=true repeat=false { spawn "noctalia" "msg" "media" "previous"; }
+}
+
+// Locks as soon as the lid closes. linux-island also locks before sleep, but systemd ignores the lid
+// for 30 seconds after the Mac has woken up, and then it does not sleep.
+switch-events {
+    lid-close { spawn "systemctl" "--user" "start" "linux-island-lock.service"; }
 }

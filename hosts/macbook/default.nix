@@ -4,6 +4,10 @@
 # Nothing is emptied at boot here, unlike on the PC: system/impermanence.nix is not used.
 { config, hostname, lib, pkgs, username, ... }:
 
+let
+  # That of linux-island, as it is started for sleep too. Nothing happens if it is there already.
+  lock = "${config.systemd.package}/bin/systemctl --user start linux-island-lock.service";
+in
 {
   imports = [
     ./hardware.nix
@@ -20,6 +24,7 @@
     ../../modules/vicinae.nix
     ../../modules/task-window.nix
     ../../modules/linux-snitch.nix
+    ../../modules/linux-island.nix
     ../../modules/clef-watch.nix
     ../../modules/nixbox.nix
     ../../modules/happier.nix
@@ -80,6 +85,10 @@
   };
   nix.settings = {
     netrc-file = lib.mkForce config.age.secrets.nix-cache-netrc.path;
+    # Three packages at once: the last step of many programs uses one or two of the 13 cores.
+    # No more, for the 24 GB of memory.
+    max-jobs = lib.mkForce 3;
+    cores = lib.mkForce 6;
     # Joins the list of system/common.nix, which replaces the one of Aurora.
     substituters = lib.mkForce [ "https://pkgs.aurorasilicon.org/nixos-aurora/cache" ];
   };
@@ -122,15 +131,50 @@
     keyProtection = "host";
   };
 
+  # libinput ignores touches that it takes for too small, so light fingertips stopped scrolling
+  # halfway. Aurora's own fix (its libinput patch 0008), which is only for the MacBook Air M5.
+  environment.etc."libinput/local-overrides.quirks".text = ''
+    [MacBook Pro trackpad, light touches]
+    MatchUdevType=touchpad
+    MatchName=Apple*MTP*
+    MatchVendor=0x05AC
+    MatchDeviceTree=*apple,j614*
+    AttrTouchSizeRange=20:10
+  '';
+
   # Included by config/ghostty/config, whose size is for the PC's large screen.
-  environment.etc."ghostty/host".text = "font-size = 16\n";
+  # Programs in the terminal get no AURORA_MESA_DEBUG (below): 0 stands for nothing.
+  environment.etc."ghostty/host".text = "font-size = 16\nenv = AURORA_MESA_DEBUG=0\n";
+
+  # The graphics driver has 32 queues for all programs together, of which one gets 16 on a busy
+  # computer. Ghostty took two for each window, so that the seventh or eighth stayed empty and no
+  # further one opened. With this, all its windows share one.
+  systemd.packages = [
+    (pkgs.writeTextDir "lib/systemd/user/app-com.mitchellh.ghostty.service.d/one-gpu-queue.conf" ''
+      [Service]
+      Environment=AURORA_MESA_DEBUG=1queue
+    '')
+  ];
+
+  # The wallpaper was 2.25 times too large after each change of the refresh rate (below). If the
+  # patch no longer applies, see whether `mode` in WaylandOutputViewport.cpp is fixed upstream.
+  nixpkgs.overlays = [
+    (_: prev: {
+      linux-wallpaperengine = prev.linux-wallpaperengine.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./wallpaper-mode-change.patch ];
+      });
+    })
+  ];
 
   # Read by config/justfile.
   environment.sessionVariables.NIXOS_CONFIGURATION = "macbook";
 
   # Parts of ~/.config that differ. The rest is linked to config/, as on the PC.
   hjem.users.${username}.xdg.config.files = {
-    "niri/host.kdl".source = ./niri.kdl;
+    "niri/host.kdl" = {
+      source = ./niri.kdl;
+      clobber = true;
+    };
     # Battery saving also halves the refresh rate. Noctalia merges this with its config.toml.
     "noctalia/battery-saving.toml".source = (pkgs.formats.toml { }).generate "battery-saving.toml" {
       hooks = lib.genAttrs [ "started" "power_profile_changed" ] (_: "${pkgs.writeShellScript "refresh-rate" ''
@@ -148,11 +192,15 @@
       cp ${../../config/noctalia/config.toml} config.toml
       chmod +w config.toml
       # The notch is 33 points high at the scale of niri.kdl. The bar fills exactly that strip, always and from the
-      # very top, with nothing in the middle, so windows start below the notch.
+      # very top, with nothing in the middle, so windows start below the notch. linux-island shows volume and brightness.
       substituteInPlace config.toml \
         --replace-fail 'center = ["active_window"]' 'center = []' \
         --replace-fail 'thickness = 34' 'thickness = 33' \
         --replace-fail 'max_length = 300' 'max_length = 240' \
+        --replace-fail $'volume = true\nvolume_output = true' $'volume = true\nvolume_output = false' \
+        --replace-fail $'[notification]\nenable_daemon = true' \
+                       $'[notification]\nenable_daemon = true\nfilter_order = ["noctalia", "island"]' \
+        --replace-fail $'\nbrightness = true\nwifi' $'\nbrightness = false\nwifi' \
         --replace-fail 'type = "abdulrahman1s/linux-snitch:traffic"' \
                        $'type = "abdulrahman1s/linux-snitch:traffic"\nstyle = "compact"\nshow = "down"' \
         --replace-fail 'margin_edge = 4' 'margin_edge = 0' \
@@ -161,16 +209,32 @@
         --replace-fail '"systemconf/wireview", ' "" \
         --replace-fail ', "davinci13/containers"' "" \
         --replace-fail '"vicinae-semantic-search", ' "" \
-        --replace-fail 'fingerprint = false' $'fingerprint = true\nlock_before_suspend = true'
+        --replace-fail $'[lockscreen]\nenabled = true' $'[lockscreen]\nenabled = false' \
+        --replace-fail $'action = "lock"\nenabled = true' \
+                       $'action = "command"\nlabel = "Lock"\nglyph = "lock"\ncommand = "${lock}"\nenabled = true' \
+        --replace-fail $'action = "lock_and_suspend"\nenabled = true' \
+                       $'action = "lock_and_suspend"\nenabled = false'
       # Without input: dark after 5 minutes, locked a minute later, and asleep after 15, but
       # only on battery, so that builds and SSH go on while it charges. A playing video
       # holds all of it off.
       substituteInPlace config.toml \
         --replace-fail $'[idle.behavior.lock]\nenabled = false\ntimeout = 660' \
-                       $'[idle.behavior.lock]\nenabled = true\ntimeout = 360' \
+                       $'[idle.behavior.lock]\nenabled = true\ncommand = "${lock}"\ntimeout = 360' \
+        --replace-fail $'timeout = 360\naction = "lock"' $'timeout = 360\naction = "command"' \
         --replace-fail $'[idle.behavior.screen-off]\nenabled = false\ntimeout = 600' \
                        $'[idle.behavior.screen-off]\nenabled = true\ntimeout = 300'
+      # linux-island shows the notifications of programs. noctalia keeps them in its history and
+      # shows only its own.
       cat >> config.toml <<'EOF'
+
+      [notification.filter.noctalia]
+      match = "noctalia"
+
+      [notification.filter.island]
+      match_content = ".*"
+      show_toast = false
+      play_sound = false
+      save_history = true
 
       [idle.behavior.sleep]
       enabled = true

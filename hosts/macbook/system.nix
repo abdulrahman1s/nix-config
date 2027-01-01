@@ -36,6 +36,7 @@ aurora.inputs.nixpkgs.lib.nixosSystem {
     inputs.iclip.nixosModules.default
     inputs.task-window.nixosModules.default
     inputs.linux-snitch.nixosModules.default
+    inputs.linux-island.nixosModules.default
     inputs.hjem.nixosModules.default
     ./default.nix
   ];

@@ -50,7 +50,7 @@ let
   '';
 in
 {
-  imports = [ ./pause.nix ];
+  imports = [ ./covers.nix ./pause.nix ];
 
   environment.etc."brave-warp-extension".source = warpExtension;
   environment.etc."brave-instant-sites".source = instantSites;

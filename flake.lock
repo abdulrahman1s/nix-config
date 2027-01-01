@@ -366,6 +366,26 @@
         "type": "github"
       }
     },
+    "linux-island": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798836258,
+        "narHash": "sha256-RO3iLfcaJsbF4/eXh9ZMJJEfNTmsy/3ZC9hj5vtqw14=",
+        "owner": "abdulrahman1s",
+        "repo": "linux-island",
+        "rev": "a4829012c73cb3f4d09a0f3247248a69d525801b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "abdulrahman1s",
+        "repo": "linux-island",
+        "type": "github"
+      }
+    },
     "linux-snitch": {
       "inputs": {
         "nixpkgs": [
@@ -658,6 +678,7 @@
         "iclip": "iclip",
         "impermanence": "impermanence",
         "kammil": "kammil",
+        "linux-island": "linux-island",
         "linux-snitch": "linux-snitch",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nixbox": "nixbox",

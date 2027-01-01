@@ -1,0 +1,25 @@
+The size of the surface comes from its configure event, in logical pixels. A mode event
+overwrote it with physical pixels, which were then multiplied by the scale again. niri sends
+no configure when only the refresh rate changes, so the wallpaper stayed 2.25 times too large.
+
+--- a/src/WallpaperEngine/Render/Drivers/Output/WaylandOutputViewport.cpp
++++ b/src/WallpaperEngine/Render/Drivers/Output/WaylandOutputViewport.cpp
+@@ -47,14 +47,14 @@
+ static void mode (void* data, wl_output* output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {
+     const auto viewport = static_cast<WaylandOutputViewport*> (data);
+ 
++    if (viewport->layerSurface) {
++	return;
++    }
++
+     // update viewport size (physical pixels; logicalSize comes from xdg-output or layer shell configure)
+     viewport->size = { width, height };
+     viewport->viewport = { 0, 0, viewport->size.x * viewport->scale, viewport->size.y * viewport->scale };
+ 
+-    if (viewport->layerSurface) {
+-	viewport->resize ();
+-    }
+-
+     if (viewport->initialized) {
+ 	viewport->getDriver ()->getOutput ().reset ();
+     }

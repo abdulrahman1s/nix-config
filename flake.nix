@@ -61,6 +61,10 @@
     linux-snitch.url = "github:abdulrahman1s/linux-snitch";
     linux-snitch.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Only for the Mac.
+    linux-island.url = "github:abdulrahman1s/linux-island";
+    linux-island.inputs.nixpkgs.follows = "nixpkgs";
+
     # NixOS for Apple Silicon (hosts/macbook). It keeps its own nixpkgs: with that its
     # kernel and drivers come from its cache instead of being compiled.
     aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
