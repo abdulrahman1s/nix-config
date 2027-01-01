@@ -6,7 +6,7 @@
 let
   mainConfig = inputs.self.nixosConfigurations.default.config;
   mainZsh = mainConfig.programs.zsh;
-  maintainedPackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
+  inherit (inputs.self.nixosConfigurations.default.pkgs) addedApps;
 
   # Commands the main shell settings call by name. Its init script already
   # names the store paths it sources, so those come along by themselves.
@@ -52,12 +52,11 @@ in
     systemPackages =
       lib.filter (package: lib.elem (lib.getName package) shellCommands) mainConfig.environment.systemPackages
       ++ [
-        maintainedPackages.claude-code
-        maintainedPackages.codex
         # Codex runs commands in a bubblewrap sandbox and warns when it has to
         # fall back to its bundled copy.
         pkgs.bubblewrap
-      ];
+      ]
+      ++ lib.attrVals (lib.filter (id: addedApps ? ${id}) [ "claude-code" "codex" ]) addedApps;
     sessionVariables = {
       inherit (mainConfig.environment.sessionVariables) EDITOR VISUAL;
     };

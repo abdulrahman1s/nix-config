@@ -1,0 +1,14 @@
+{
+  "name": "Claude Code",
+  "summary": "Coding agent for the terminal",
+  "category": "AI",
+  "kind": "cli",
+  "command": "claude",
+  "icon": "",
+  "type": "claude-code",
+  "repo": "anthropics/claude-code",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -1,0 +1,41 @@
+diff --git a/dev/source-native b/dev/source-native
+index 80195ff..66deda8 100755
+--- a/dev/source-native
++++ b/dev/source-native
+@@ -125,7 +125,7 @@ def waydroid_argv():
+         raise RuntimeError(f'{helper} is missing or differs from {REPO}/waydroid/nvidia_native.py: the installed '
+                            'waydroid is not the one this package patched. Reinstall waydroid-nvidia (AUR '
+                            'waydroid-nvidia-bin, or packaging/install.sh) so both come from one release')
+-    return [PYTHON, str(SYSTEM_WAYDROID / 'waydroid.py')]
++    return [str(SYSTEM_WAYDROID / 'waydroid.py')]   # a wrapper that finds its Python modules
+ 
+ 
+ def now():
+diff --git a/packaging/native/release_gate.py b/packaging/native/release_gate.py
+index da3d84e..cadbcd4 100644
+--- a/packaging/native/release_gate.py
++++ b/packaging/native/release_gate.py
+@@ -288,10 +288,19 @@ class Gate:
+         linker = self.runtime[target] / ('linker64' if bits == 64 else 'linker')
+         env = {'LD_LIBRARY_PATH': ':'.join(map(str, self.libpath(target))), 'DISPLAY': '', 'WAYLAND_DISPLAY': ''}
+         command = [str(linker), *map(str, argv)]
+-        if bits == 32:
+-            # i686 bionic's pthread TID field cannot hold large host PIDs: run in a fresh PID namespace
+-            command = ['unshare', '--user', '--map-root-user', '--pid', '--fork', *command]
+-        return env, command
++        # i686 bionic's pthread TID field cannot hold large host PIDs; the sandbox has its own PID namespace
++        return {}, [*self.sandbox(env), *command]
++
++    def sandbox(self, env):
++        """The setup runs as root, and these are prebuilt programs: they get the GPU, the release and their
++        own work folder, but no network, no other files and no privileges."""
++        gpu = [str(p) for p in sorted(Path('/dev').glob('nvidia*')) if p.is_char_device()]
++        gpu += [p for p in ('/dev/dri', '/dev/dma_heap', '/dev/udmabuf') if os.path.exists(p)]
++        return ['bwrap', '--unshare-all', '--unshare-user', '--die-with-parent', '--new-session', '--cap-drop', 'ALL',
++                '--ro-bind', '/nix/store', '/nix/store', '--ro-bind', '/sys', '/sys', '--proc', '/proc',
++                '--dev', '/dev', *(a for p in gpu for a in ('--dev-bind', p, p)), '--tmpfs', '/tmp',
++                '--bind', str(self.work), str(self.work), '--chdir', str(self.work),
++                *(a for k, v in env.items() for a in ('--setenv', k, v)), '--']
+ 
+     def run(self, target, name, argv, env_extra=None, markers=(), check_exit=True, judge=None):
+         env, command = self.command(target, argv)

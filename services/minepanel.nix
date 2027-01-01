@@ -35,11 +35,13 @@ in
   # rootless Podman account and cannot control the host Docker daemon.
   virtualisation.docker.enable = true;
   virtualisation.oci-containers.backend = "podman";
+  # Podman 6 resolves an image without a registry only through configured
+  # search registries, and NixOS no longer sets any; name the registry.
   virtualisation.oci-containers.containers = {
     minepanel-backend = {
       podman.user = "minepanel";
       image =
-        "ketbom/minepanel-backend@sha256:8203a0158932cf5a19f1522a28168fc72e12f496621925d7ec197ba992c9b49e";
+        "docker.io/ketbom/minepanel-backend@sha256:8203a0158932cf5a19f1522a28168fc72e12f496621925d7ec197ba992c9b49e";
       environment = {
         NODE_ENV = "production";
         FRONTEND_URL = "https://minecraft.test";
@@ -56,7 +58,7 @@ in
     minepanel-frontend = {
       podman.user = "minepanel";
       image =
-        "ketbom/minepanel-frontend@sha256:ffbb7588982a213565547d2dab05ad8bb3b6f4b00220ef31738ddcb9f7a71725";
+        "docker.io/ketbom/minepanel-frontend@sha256:ffbb7588982a213565547d2dab05ad8bb3b6f4b00220ef31738ddcb9f7a71725";
       environment = {
         NEXT_PUBLIC_BACKEND_URL = "https://minecraft.test/backend";
         NEXT_PUBLIC_DEFAULT_LANGUAGE = "en";
@@ -80,7 +82,11 @@ in
     subGidRanges = [{ startGid = 1100000; count = 65536; }];
   };
 
-  networking.firewall.allowedTCPPorts = [ 25565 ];
+  # 25565 is the original "minecraft" server; MinePanel gives each further
+  # server the next free port, so "from-the-fog" got 25566. Its modpack ships
+  # Simple Voice Chat, which listens on UDP 24454.
+  networking.firewall.allowedTCPPorts = [ 25565 25566 ];
+  networking.firewall.allowedUDPPorts = [ 24454 ];
 
   systemd.sockets.minepanel-podman = {
     wantedBy = [ "sockets.target" ];

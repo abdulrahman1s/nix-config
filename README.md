@@ -1,179 +1,95 @@
-# NixOS system configuration
+# My NixOS config
 
-This is the configuration for one daily-driver machine. It is not a generic
-installer: before using it, you must adapt its hardware, disks, network,
-monitors, secrets, and persistent-data list to your machine.
+Everything my two computers run, in one repo. I use it every day, so it changes
+all the time.
 
-See [features.md](features.md) for screenshots and a tour of the desktop,
-sandboxing, impermanence, boot setup, terminal, and other features.
+| | |
+| --- | --- |
+| **PC** | Ryzen, RTX 5090, CachyOS kernel. Home and root are wiped at every boot |
+| **MacBook Pro** | M4 Pro with [Aurora Silicon NixOS](https://github.com/aurora-silicon/nixos-aurora) |
 
-## Install
+Both have the same desktop: [niri](https://github.com/niri-wm/niri),
+[Noctalia](https://github.com/noctalia-dev/noctalia), Vicinae, Ghostty and zsh.
+Apps with a window run in a sandbox, managed by [Nixbox](https://github.com/abdulrahman1s/nixbox).
 
-These steps assume NixOS is already installed and the machine uses Btrfs. Keep
-a bootable NixOS USB and a verified backup nearby. The impermanence module wipes
-the `root` and `home` subvolumes on every boot; do not enable it until its
-subvolumes and persistence list are ready.
+![Ghostty](assets/screenshots/ghostty.png)
 
-### 1. Fork and clone
+More screenshots and the details are in [features.md](features.md).
 
-Fork this repository so your machine-specific changes have somewhere to live,
-then clone your fork:
+## What is special about it
 
-```bash
-git clone https://github.com/YOUR-USER/system-conf.git ~/system-conf
-cd ~/system-conf
-```
+**Apps open at once.** The key press is all it takes:
 
-### 2. Set your identity and network
+- The file manager, the browser and the terminal already run in the background, so
+  a key only asks them for a window. A file manager window takes about 30 ms.
+- Those keys run ahead of everything else, and one CPU thread is kept free for the
+  desktop. It stays quick while the other threads compile.
+- I patched niri to start programs faster, and a new shell has all its files parsed
+  in advance.
 
-Edit [`specialArgs.nix`](specialArgs.nix) and replace the username, name, email,
-hostname, LAN address, and LAN interface. Then search for remaining values that
-belong to the original machine:
+**I hardly need the mouse.** My usual apps each have a key that opens them, or jumps
+to them when they are already open:
 
-```bash
-rg 'abdulrahman|192\.168\.1\.55|enp6s0|/home/abdulrahman'
-```
+| Key | |
+| --- | --- |
+| `Mod+X` `Mod+B` `Mod+N` | Terminal, browser, files |
+| `Mod+Space` `Mod+V` `Mod+E` | Launcher, clipboard history, emoji |
+| `Mod+M` `Mod+Y` | YouTube Music and YouTube as apps |
+| `Mod+Tab` | Next window of the same app |
+| `Mod+D` | Tuck a floating window into a corner; touch the corner to get it back |
+| `Mod+F` `Mod+O` | Maximize, overview |
+| `Ctrl+Alt+Delete` | What is eating my CPU, even when everything hangs |
 
-Update or remove each relevant result, including paths in the Noctalia,
-Vicinae, MangoHud, and WezTerm configuration files.
+All of them are in [`binds.kdl`](config/niri/binds.kdl).
 
-### 3. Adapt the hardware and disks
+**Apps get only what they need.** No setup is perfectly safe, but a bad app here does
+not get far:
 
-Generate a hardware configuration for your machine in a temporary directory:
+- Apps with a window are sandboxed, with a few exceptions. They see the folders I
+  allow, and have no internet, sound, microphone or webcam unless I say so.
+- Sandboxed Wayland apps cannot record the screen behind my back, read the clipboard in
+  the background or type for me.
+- The browser runs as a user of its own. Other programs cannot read its passwords
+  or cookies, and it only sees the folders I share with it.
+- On the PC, whatever I did not choose to keep is gone after a reboot.
+- Secrets are in this repo only in encrypted form, and DNS is encrypted too.
+- A small watcher tells me about strange things: new open ports, wrong passwords,
+  runaway programs.
 
-```bash
-sudo nixos-generate-config --show-hardware-config > /tmp/hardware-configuration.nix
-```
+## Things I made for it
 
-Use it to adapt [`hardware-configuration.nix`](hardware-configuration.nix).
-Review at least:
+- [Nixbox](https://github.com/abdulrahman1s/nixbox): an app store for my own config, with permissions for each app
+- [qsh](https://github.com/abdulrahman1s/qsh): say what you want, get the shell command
+- [github-fs](https://github.com/abdulrahman1s/github-fs): my GitHub repos as a folder
+- [Kammil](https://github.com/abdulrahman1s/kammil): AI autocomplete in every app
+- [Task Window](https://github.com/abdulrahman1s/task-window): Ctrl+Alt+Delete, but it helps
+- [iclip](https://github.com/abdulrahman1s/iclip): one clipboard for the PC and my iPhone
+- [steam-cleaner](https://github.com/abdulrahman1s/steam-cleaner): deletes leftovers in Steam game folders
 
-- filesystem UUIDs, mount points, CPU modules, and the EFI partition;
-- the motherboard and NVIDIA modules in [`flake.nix`](flake.nix);
-- Limine's Windows entry and display resolution;
-- monitor connectors, modes, and GPU settings in `config/niri/` and
-  [`system/graphics.nix`](system/graphics.nix);
-- machine-specific audio, Bluetooth, recovery-disk, and extra-drive settings.
-
-Do not copy `/tmp/hardware-configuration.nix` over the repository file without
-merging it: the repository file also contains deliberate boot and filesystem
-settings.
-
-### 4. Prepare impermanence
-
-Read [`system/impermanence.nix`](system/impermanence.nix) completely. Change its
-Btrfs device, review every persisted path, and create the `root`, `home`, `nix`,
-`persist`, `root-blank`, and `home-blank` subvolumes expected by this config.
-Move every file you need to keep into `/persist` before enabling rollback.
-
-For a safer first build, temporarily remove `./system/impermanence.nix` from the
-imports in [`configuration.nix`](configuration.nix). Add it back only after the
-disk layout, blank snapshots, backups, and persistence list are verified.
-
-### 5. Replace the encrypted secrets
-
-The committed `.age` files are encrypted for the original owner's SSH key and
-cannot be decrypted by your machine. Replace the recipient in
-[`secrets/secrets.nix`](secrets/secrets.nix), then recreate every referenced
-secret with `agenix`.
-
-At minimum, provide the user and root password hashes, the NextDNS upstream,
-and the Cloudflare tunnel token, or disable the modules that consume them. With
-impermanence enabled, provision the matching SSH identity at
-`/root/.ssh/id_ed25519` and `/persist/root/.ssh/id_ed25519` before booting the
-new system.
-
-### 6. Review and build
-
-Check the diff, parse the main configuration, and build the complete system:
+## How I use it
 
 ```bash
-git diff --check
-nix-instantiate --parse configuration.nix
-nix build .#nixosConfigurations.default.config.system.build.toplevel --no-link
+rebuild            # apply what I changed
+os upgrade         # update everything, already built by CI
+os upgrade <app>   # update one app
+os apps            # the Nixbox window
 ```
 
-Fix every evaluation or build error before continuing. To inspect how the new
-closure differs from the running system:
+## Where things are
 
-```bash
-nix build .#nixosConfigurations.default.config.system.build.toplevel \
-  --out-link /tmp/nixos-pending
-nvd diff /run/current-system /tmp/nixos-pending
-```
+| | |
+| --- | --- |
+| [`configuration.nix`](configuration.nix) | The PC starts here |
+| [`hosts/macbook`](hosts/macbook) | The MacBook starts here |
+| [`system`](system), [`modules`](modules), [`services`](services), [`terminal`](terminal) | The parts, most of them shared |
+| [`added-apps`](added-apps) | One folder for each app |
+| [`config`](config) | Dotfiles, linked into `~/.config` |
+| [`recovery`](recovery) | A small rescue system for the PC |
+| [`cloudflare/nix-cache`](cloudflare/nix-cache) | My build cache, filled by GitHub Actions |
 
-### 7. Activate
+## Want to use something?
 
-Only after the build, disk layout, secrets, and backups are verified, activate
-the configuration:
+Take whatever you like. Don't install the whole thing: it has my disks, my
+screens and my secrets in it, and it would wipe your home folder at every boot.
 
-```bash
-sudo nixos-rebuild switch --flake .#default
-```
-
-Reboot once and verify the bootloader, login, networking, persisted data, and
-desktop. If you kept impermanence disabled for the first activation, prepare
-and test it separately before adding its import back.
-
-## Updating
-
-```bash
-nix flake update
-nix build .#nixosConfigurations.default.config.system.build.toplevel --no-link
-sudo nixos-rebuild switch --flake .#default
-```
-
-Review the lock-file diff and successful build before switching.
-
-## Binary cache
-
-The [cache workflow](.github/workflows/build-cache.yml) checks installed package
-outputs on every push to `master`, once each day, and after the nightly updater,
-which refreshes all inputs in `flake.lock`. It builds only package outputs
-missing from the configured substituters and uploads only outputs built by
-GitHub Actions to the private Cloudflare R2 bucket
-`abdulrahman1s-nix-cache` through an authenticated
-[Worker](cloudflare/nix-cache/worker.js). The cache URL and public signing key
-are declared in both [`flake.nix`](flake.nix) and
-[`configuration.nix`](configuration.nix).
-After the complete NixOS build and final upload succeed, the workflow compares
-cached objects with the current system and build-time dependency closures, then
-prunes obsolete narinfo and NAR objects. This runs daily and after upgrades,
-including package updates that do not change `flake.lock`. Fixed-output inputs
-such as source archives and firmware are uploaded and retained while the current
-build needs them. Evaluation-time sources are retained so the system can still
-be evaluated from the cache. The lock digest is recorded only after pruning
-succeeds.
-Outputs available from other configured caches are substituted and are not
-uploaded to R2. CI also enables `always-allow-substitutes` so generated NixOS
-outputs can be reused instead of rebuilt on every run. Each direct package
-build has a 45-minute limit, while the kernel gets 120 minutes. Failed derivation
-hashes are recorded privately in R2 so later runs can continue with the
-remaining packages without repeating known failures. A manually dispatched
-run can enable **Retry unchanged failures**;
-changed derivations retry automatically because their store hashes change.
-Completed outputs are uploaded in one-minute batches while other
-packages are still building, followed by a final flush when the build step ends.
-The consolidated cache helper prints compact progress, expands logs for failed
-derivations, and writes the final counts to the GitHub Actions job summary.
-
-Keep public bucket URLs and custom domains disabled. The Worker requires a
-read token for downloads and a separate write token for uploads. Its secrets
-are `READ_TOKEN` and `WRITE_TOKEN`. GitHub Actions uses repository secrets
-`NIX_CACHE_READ_TOKEN`, `NIX_CACHE_WRITE_TOKEN`, and
-`NIX_CACHE_SIGNING_KEY`. This machine keeps the read token in the persisted
-`~/.aws/nix-cache.netrc` file, which the Nix daemon reads through
-`nix.settings.netrc-file`. Unauthenticated requests cannot read or write R2
-objects. Never commit any of these secrets.
-
-Deploy Worker changes before enabling a workflow version that uses the pruning
-endpoints. The workflow reports an error if they are unavailable.
-
-Wait for a successful cache workflow for the committed configuration before
-rebuilding this machine. Local, unpushed edits can still require local builds;
-Nix also falls back to a local build if CI fails or a cache path is unavailable.
-R2 storage and request usage may incur charges between daily pruning runs.
-
-## License
-
-[MIT](LICENSE). Third-party packages keep their own licenses.
+[MIT](LICENSE)

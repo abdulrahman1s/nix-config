@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Instant sites</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Instant sites</h1>
+      <label class="site">
+        <span><strong>YouTube and Music</strong><small>Shows your last home feed at once, then updates it</small></span>
+        <input name="youtube" type="checkbox" role="switch">
+      </label>
+      <div class="stored">
+        <span id="stored" role="status"></span>
+        <button id="clear" type="button">Delete</button>
+      </div>
+      <p>Changes apply to pages you open from now on.</p>
+    </main>
+  </body>
+</html>

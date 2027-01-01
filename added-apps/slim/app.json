@@ -1,0 +1,16 @@
+{
+  "name": "Slim",
+  "summary": "HTTPS names for local services",
+  "category": "Development",
+  "kind": "cli",
+  "command": "slim",
+  "icon": "",
+  "repo": "nilbuild/slim",
+  "tag": "v{v}",
+  "asset": "slim_{v}_linux_amd64.tar.gz",
+  "listTags": true,
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -12,7 +12,6 @@ let
   rules = [
     { app_id = "^brave-origin$"; title = "^DevTools - "; width = 900; height = 1000; }
     { app_id = "^brave-"; title = "^Bitwarden$"; width = 610; height = 787; }
-    { app_id = "^\\.?digup-shell(-wrapped_*)?$"; title = "^DigUp$"; center = true; }
   ];
 
   rulesJson = builtins.toJSON rules;

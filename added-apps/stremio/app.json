@@ -1,0 +1,29 @@
+{
+  "name": "Stremio",
+  "summary": "Films and series",
+  "category": "Media",
+  "kind": "gui",
+  "command": "stremio",
+  "icon": "stremio",
+  "repo": "Stremio/stremio-service",
+  "tag": "v{v}",
+  "asset": "stremio-service_amd64.deb",
+  "assets": {
+    "aarch64-linux": "stremio-service_amd64.deb"
+  },
+  "presets": [
+    "network",
+    "wayland",
+    "audio",
+    "gpu",
+    "portals",
+    "notifications",
+    "secrets",
+    "mpris"
+  ],
+  "folders": [
+    "Downloads"
+  ],
+  "configDir": "",
+  "dataDirs": []
+}

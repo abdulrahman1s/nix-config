@@ -1,0 +1,25 @@
+{
+  "name": "Brave Agent",
+  "summary": "Web browser for AI agents",
+  "category": "Internet",
+  "kind": "gui",
+  "command": "brave-origin",
+  "icon": "brave-origin",
+  "type": "nixpkgs",
+  "attribute": "addedApps.brave-origin",
+  "presets": [
+    "host-network",
+    "wayland",
+    "audio",
+    "gpu",
+    "portals",
+    "notifications"
+  ],
+  "folders": [
+    "Downloads"
+  ],
+  "configDir": "BraveSoftware/Brave-Agent",
+  "dataDirs": [
+    ".cache/BraveSoftware"
+  ]
+}

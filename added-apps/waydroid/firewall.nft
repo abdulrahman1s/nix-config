@@ -1,0 +1,24 @@
+# Android reaches the internet and nothing else: not this computer, the home network, the
+# tailnet or containers. A verdict of "drop" is final here, whatever other tables accept.
+table inet waydroid-guard
+delete table inet waydroid-guard
+table inet waydroid-guard {
+  chain input {
+    type filter hook input priority filter - 10; policy accept;
+    iifname != "waydroid0" accept
+    ct state established,related accept
+    udp dport 67 accept
+    ip daddr 192.168.240.1 meta l4proto { tcp, udp } th dport 53 accept
+    drop
+  }
+  chain forward {
+    type filter hook forward priority filter - 10; policy accept;
+    iifname "waydroid0" goto from-android
+    oifname "waydroid0" ct state != { established, related } drop
+  }
+  chain from-android {
+    meta nfproto ipv6 drop
+    oifname != "@lan@" drop
+    ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } drop
+  }
+}

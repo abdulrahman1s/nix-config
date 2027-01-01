@@ -1,6 +1,6 @@
 # Features
 
-[Installation guide](README.md)
+[Back to the README](README.md)
 
 ```
  _   _ _______   ______   _____
@@ -13,7 +13,8 @@
         my personal NixOS config
 ```
 
-This is the NixOS configuration for my machine, `abdulrahman@nixos`. It's not a
+This is the NixOS configuration for my PC, `abdulrahman@nixos`; my MacBook shares
+most of it ([`hosts/macbook`](hosts/macbook)). It's not a
 framework or a starter template - just the actual system I use every day, kept
 in a flake so I can rebuild it from scratch.
 
@@ -92,11 +93,12 @@ something I consciously decided to keep.
   never wiped. System state (`/var/lib/nixos` for stable uid/gid maps,
   NetworkManager connections, Bluetooth pairings, Docker, the journal) and a
   hand-picked set of `$HOME` paths (the flake repo itself, `~/.ssh`, the browser
-  profile, shell history, app logins) live there.
+  profile, shell history, app logins) live there. Sandboxed apps name their own
+  data in `persist`, next to their permissions.
 
 Two things this buys, both nice: the keep-list *is* the documentation of what
 state the system actually depends on, and because `/persist` is mounted in the
-initrd (`neededForBoot`) the agenix identity at `/persist/root/.ssh/id_ed25519`
+initrd (`neededForBoot`) the agenix identity at `/persist/root/.ssh/agenix_ed25519`
 is readable early enough to decrypt secrets before any service wants them.
 
 ## The niri desktop
@@ -124,15 +126,16 @@ A few of the keybinds:
 Every bind has a `hotkey-overlay-title`, so `Mod+Shift+/` shows a readable cheat
 sheet.
 
-The scripts behind them:
+The helpers behind them, one compiled program under several names, since every
+key press starts it:
 
-- **[`niri-launch-or-focus`](config/niri/niri-launch-or-focus)** - launch the
+- **[`niri-launch-or-focus`](added-apps/niri-launch-or-focus/src/main.rs)** - launch the
   app if it's closed, raise it if it's open, cycle if there are several. When it
   launches it polls niri's window list briefly so it focuses the *new* window
   instead of racing the compositor. `--toggle-previous` makes the key bounce you
   back to the previous window if the app's already focused.
 
-- **[`peek-floating-window`](config/niri/peek-floating-window)** - the one I'm
+- **[`peek-floating-window`](added-apps/niri-launch-or-focus/src/peek.rs)** - the one I'm
   most happy with. It stashes floating windows into the bottom corners as small
   slivers, two slots, LIFO restore. It re-peeks the window you just put away
   before popping a different corner, can be driven from hot corners via
@@ -149,11 +152,11 @@ The scripts behind them:
   the fact. Rules are declared in Nix and baked into the
   [Python](modules/niri-dynamic-float.py) at build time.
 
-- The smaller ones: [`cycle-same-app`](config/niri/cycle-same-app) (app-scoped
+- The smaller ones: [`cycle-same-app`](added-apps/niri-launch-or-focus/src/main.rs) (app-scoped
   alt-tab), [`focus-column`](config/niri/focus-column) (runs `focus-tiling`
   first so scroll doesn't no-op over a float),
-  [`maximize-window`](config/niri/maximize-window) (float vs. tile), and
-  [`niri-launch-or-focus-webapp`](config/niri/niri-launch-or-focus-webapp) for
+  [`maximize-window`](added-apps/niri-launch-or-focus/src/maximize.rs) (float vs. tile), and
+  [`niri-launch-or-focus-webapp`](added-apps/niri-launch-or-focus/src/main.rs) for
   treating Brave PWAs as real apps.
 
 [`rules.kdl`](config/niri/rules.kdl) also gives any window that's currently a
@@ -164,8 +167,8 @@ apps routed to them, animations are critically-damped springs, and there's a
 
 ## Sandboxed apps
 
-This is the most-edited part of the repo. GUI apps go through
-[`mkSandboxed`](sandboxed-apps/nixpak/default.nix), a wrapper over
+GUI apps live in [`added-apps/`](added-apps) and run in the sandbox of
+[Nixbox](https://github.com/abdulrahman1s/nixbox), which began in this repo: a wrapper over
 [NixPak](https://github.com/nixpak/nixpak)/bubblewrap. Default is deny: each app
 gets a private `/tmp`, a zeroed `/etc/machine-id`, TIOCSTI protection,
 die-with-parent - and then only the paths, devices, and D-Bus names it actually
@@ -175,21 +178,27 @@ Things worth noting:
 
 - **Offline unless asked.** bubblewrap defaults network to `true` upstream, so
   this sets it `false` (with `mkDefault`) and the `network` preset opts back in.
-- **Presets** for `wayland`, `gpu`, `audio`, `usb`, `webcam`, `u2f`, `portals`,
+- **Presets** for `wayland`, `gpu`, `audio`, `microphone`, `usb`, `webcam`, `portals`,
   `secrets`, etc. - each a tight set of binds. The `gpu` one only exposes the
   `/sys` subtrees the drivers read, not all of `/sys`.
-- **Per-launch path binding** ([`path-binding.nix`](sandboxed-apps/nixpak/path-binding.nix)):
+- **Per-launch path binding** ([`path-binding.nix`](https://github.com/abdulrahman1s/nixbox/blob/main/nix/sandbox/path-binding.nix)):
   open a file with a sandboxed app and it binds just that path (or its parent,
-  for sidecar files), up to 16 paths per launch, and refuses to bind `/` or
-  `$HOME`. There are [tests](sandboxed-apps/test-pathbinding.nix) for it under
-  `nix flake check`.
-- **Chromium needs `--unshare-pid` dropped**, not its sandbox disabled -
-  `sharePid` post-processes the bwrap args to fix the "profile in use" lock
-  instead of reaching for `--no-sandbox`.
+  for sidecar files), up to 16 paths per launch, and refuses to bind `/`,
+  `$HOME` or the session's runtime directory. There are
+  [tests](https://github.com/abdulrahman1s/nixbox/blob/main/nix/sandbox/tests/pathbinding.nix) for it.
+- **A restricted Wayland socket.** A sandbox never gets niri's own socket. Each
+  launch registers a `wp_security_context_v1` listener
+  ([`wayland-context.c`](https://github.com/abdulrahman1s/nixbox/blob/main/nix/sandbox/wayland-context.c)), so niri hides
+  screen capture, clipboard managers, virtual input and layer-shell from it.
+- **Launcher actions stay sandboxed.** The exported desktop entry has every
+  `Exec` rewritten, including "New Incognito Window", which upstream points at
+  the bare binary.
+- **Chromium's "profile in use" lock** is solved by sharing its singleton socket
+  directory between launches - not by `--no-sandbox` or a shared PID namespace.
 
-Brave (a few channels), Discord, MPV, Minecraft, and the UMU/Proton launchers
-all use it. The browser is the tightest one - it sees its own profile and
-`~/Downloads`, not all of `$HOME`.
+Brave, MPV, Minecraft, and the UMU/Proton launchers all use it. The browser is
+the tightest one - it runs as its own system user, so nothing else running as me
+can read its profile, and it sees only Downloads, Documents and Pictures.
 
 ## ly and vicinae
 
@@ -245,7 +254,37 @@ Some of the functions I use most:
 | `upload` / `shorten` / `gist` | Share a file / shorten a URL / make a gist - each copies the result back |
 | `ex` | Extract just about any archive format |
 
-Plus the usual aliases: `rebuild`, `ls` → eza, `:q` to exit, `please` for sudo.
+To update the system, run `os upgrade` (`os upgrade --status` shows whether an
+update is waiting). To apply config edits, run `rebuild`.
+
+Apps pinned to their own release (Claude Code, Codex, Brave, PhotoCraft...) update
+on their own, up to three at once, without touching nixpkgs: `os apps` opens the Nixbox window and
+`os upgrade claude` does the same from a terminal. Downloads can be paused, survive
+dropped connections and reboots, and take a speed limit.
+
+The window also installs the full system update: it shows what is new on GitHub, whether
+CI has built it into the binary cache, and picks the newest version that needs no compiling (with a processor limit, and it can be
+cancelled without touching the config), lists known security flaws that matter, shows
+the size of every app and its dependencies as rings, and frees disk space.
+
+It is also an app store: Discover searches nixpkgs and installs with a click (or `nixbox add vlc`), and every
+app's page has switches for what it may use (or `nixbox permissions vlc --deny network`).
+
+Its + button (or `nixbox add <GitHub link>`) adds an app from its GitHub releases:
+Claude or Codex writes the package, it is built and started once in isolation, and windowed
+apps get a sandbox whose permissions are shown first. Remove on the Sizes page (or
+`nixbox remove <app>`) takes an app out of the config after proving that nothing else changes,
+then offers to delete its settings and free its space. The assistant, model and effort can be chosen, and
+what it thinks and writes is shown live. Fix… on an added app has it repaired, or changes its permissions.
+
+The clock button (or `nixbox history`) lists what was updated, added and removed; each entry can be undone.
+
+The Activity page (or `nixbox activity`) shows screen time, processor, memory, internet and disk use per app, and
+when each used the camera, the microphone or the screen. It is recorded on this computer only and kept for 90 days.
+A full system update leaves apps that have their own Update button at their version. While it runs,
+pointing at a square tells which app the package belongs to.
+
+Plus the usual aliases: `ls` → eza, `:q` to exit, `please` for sudo.
 
 ## Remote control from my phone
 
@@ -262,5 +301,5 @@ Wayland operations run as my user.
 [agenix](https://github.com/ryantm/agenix). Encrypted `.age` files in
 [`secrets/`](secrets/) (safe to commit), recipient keys in
 [`secrets/secrets.nix`](secrets/secrets.nix). Each is decrypted at activation to
-`/run/agenix/<name>` and handed to services via systemd `LoadCredential`, not an
+`/run/agenix/<name>` with a key only root can read, and handed to services via systemd `LoadCredential`, not an
 env var. Tracked: Cloudflare Tunnel token, NextDNS upstream.

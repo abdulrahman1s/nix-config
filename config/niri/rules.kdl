@@ -17,7 +17,6 @@ window-rule {
     match app-id=r#"^brave-origin$"#
     match app-id=r#"^code$"#
     match app-id=r#"^dev\.zed\.Zed$"#
-    match app-id=r#"^Chatgpt$"#
     match app-id=r#"^brave-youtube\.com__-.*$"#
     match app-id=r#"^vlc$"#
     match app-id=r#"^ai.storyteller.photocraft$"#
@@ -51,33 +50,18 @@ window-rule {
     default-window-height { fixed 680; }
 }
 
-// GTK uses the wrapped executable as DigUp's app ID. Its panel and main window
-// share a title, so float both and let each request its own size.
+// Zaun: the library window opens maximized. Opening a game file while
+// Zaun is closed shows a small fixed-size launch window titled just
+// "Zaun"; float that one so it is not stretched into a column.
 window-rule {
-    match app-id=r#"^\.?digup-shell(-wrapped_*)?$"#
+    match app-id=r#"^io\.github\.zaun\.Zaun$"#
+    open-maximized true
+}
+
+window-rule {
+    match app-id=r#"^io\.github\.zaun\.Zaun$"# title=r#"^Zaun$"#
+    open-maximized false
     open-floating true
-    // prefer-no-csd otherwise marks even floating GTK windows as tiled.
-    tiled-state false
-    default-column-width {}
-    default-window-height {}
-}
-
-// Mister Download Manager opens its dialogs, progress windows and drop target
-// as separate fixed-size windows. Float them; keep only the main window tiled.
-window-rule {
-    match app-id=r#"(?i)^misterdownloadmanager$"#
-    open-floating true
-}
-
-window-rule {
-    match app-id=r#"(?i)^misterdownloadmanager$"# title=r#"^Mister Download Manager [0-9.]+$"#
-    open-floating false
-}
-
-window-rule {
-    match app-id=r#"(?i)^misterdownloadmanager$"# title=r#"^Mister Download Manager drop target$"#
-    open-focused false
-    default-floating-position x=32 y=32 relative-to="bottom-right"
 }
 
 window-rule {
@@ -148,6 +132,10 @@ window-rule {
     // Draw the focus ring as a hollow frame, not a solid fill behind the
     // window — otherwise the ring color bleeds through transparent backgrounds.
     draw-border-with-background false
+    // Only visible behind windows that are actually translucent.
+    background-effect {
+        blur true
+    }
 }
 
 // Hide the empty Rockstar launcher window in installed Rockstar games.
@@ -155,6 +143,10 @@ window-rule {
     match app-id=r#"^steam_app_(12210|1174180|1546990|12140)$"# title=r#"^$"# is-floating=true
     open-focused false
     opacity 0.0
+    // Blur ignores the window's opacity and would reveal the hidden window.
+    background-effect {
+        blur false
+    }
     shadow {
         off
     }
@@ -169,11 +161,15 @@ window-rule {
 window-rule {
     match app-id=r#"^steam_app_.*$"#
     geometry-corner-radius 0
+    background-effect {
+        blur false
+    }
 }
 
+// Only Remmina's connection manager floats. Separate match lines are OR'ed,
+// which also floated the remote-desktop windows; one line ANDs both.
 window-rule {
-    match app-id=r#"^org\.remmina\.Remmina$"#
-    match title="Remmina Remote Desktop Client"
+    match app-id=r#"^org\.remmina\.Remmina$"# title="^Remmina Remote Desktop Client$"
     open-floating true
 }
 
@@ -185,6 +181,10 @@ window-rule {
     match is-floating=true is-urgent=true
     opacity 0.4
     geometry-corner-radius 100
+    // Peeking is for reading what is underneath, so keep it sharp.
+    background-effect {
+        blur false
+    }
 
     shadow {
         off

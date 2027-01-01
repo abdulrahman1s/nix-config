@@ -3,8 +3,9 @@
 # has a menu and launcher entry, so no shortcut has to be known.
 { inputs, lib, pkgs, username, ... }:
 let
-  brave = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.brave-origin;
-  labwcThemes = pkgs.callPackage ../local-packages/labwc-themes.nix { };
+  inherit (inputs.self.nixosConfigurations.default.pkgs) addedApps;
+  brave = addedApps.brave-origin;
+  labwcThemes = addedApps.labwc-themes;
 
   # Built against this system's nixpkgs. The Noctalia flake's own package brings
   # a second copy of glibc, Qt and the rest of its closure, about 800 MiB.

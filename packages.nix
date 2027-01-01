@@ -1,21 +1,7 @@
-{ inputs, pkgs, username, ... }:
+{ isMac, lib, pkgs, username, ... }:
 
 let
-  # The current AnyIO release has three tests that fail on the GitHub runner
-  # even though its other 2599 tests pass. Scope the exceptions to browser-use.
-  browserPython = pkgs.python312Packages.overrideScope (_final: prev: {
-    anyio = prev.anyio.overridePythonAttrs (old: {
-      disabledTests = (old.disabledTests or [ ]) ++ [
-        "test_tls_connectable"
-        "test_exception"
-        "test_rglob"
-      ];
-    });
-  });
-  browserUse = pkgs.callPackage ./local-packages/browser-use.nix {
-    python312Packages = browserPython;
-  };
-  rea = pkgs.callPackage ./local-packages/rea.nix { };
+  inherit (pkgs.addedApps) chrome-devtools-mcp rea-agents a11y rust-analyzer-mcp;
 in
 
 {
@@ -25,37 +11,33 @@ in
   programs.nix-ld.enable = true;
   programs.nix-ld.libraries = with pkgs; [
     libGL
-    libz
+    zlib
   ];
 
-  programs.steam-cleaner.enable = true;
+  programs.steam-cleaner.enable = !isMac; # no Steam there
 
   # ── Virtualisation ────────────────────────────────────────
   virtualisation.libvirtd.enable = true;
   programs.virt-manager.enable = true;
 
-  programs.coolercontrol.enable = true;
+  programs.coolercontrol.enable = !isMac; # the PC's fans
 
   # ── User Packages ─────────────────────────────────────────
   users.users.${username} = {
-    extraGroups = [ "plugdev" ];
+    # i2c: ddcutil sets external monitor brightness over DDC/CI (modules/desktop.nix).
+    extraGroups = [ "plugdev" "i2c" ];
     packages = (with pkgs; [
-      # Codex needs user-selected project directories and host development tools.
-      # A fixed NixPak file bind would block that core workflow.
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.chatgpt
       blender
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.codex
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.claude-code
-      browserUse
-      # The headless Ghidra provider reads operator-selected host binaries.
-      rea
       wtype
+      # Agents press buttons in native apps through the accessibility tree
+      # (computer-use skill); there is no pointer tool.
+      a11y
       opencode
       hcxtools
       # mosquitto
 
       # Reverse engineering & security
-      # metasploit
+      metasploit
       # aircrack-ng
       # hashcat
       # hashcat-utils
@@ -71,9 +53,6 @@ in
       scrcpy
 
       # Tools
-      # Disk analysis and cleanup need the real filesystem across user-selected
-      # locations; a fixed NixPak allowlist would hide scan targets and caches.
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.mangodisk
       ethtool
       just
       nh
@@ -85,7 +64,11 @@ in
   users.groups.plugdev = { };
 
   # A stable launcher also lets MCP registration survive package path changes.
-  hjem.users.${username}.files.".local/bin/rea".source = "${rea}/bin/rea";
+  hjem.users.${username}.files = {
+    ".local/bin/rea".source = "${rea-agents}/bin/rea";
+    ".local/bin/chrome-devtools-mcp".source = "${chrome-devtools-mcp}/bin/chrome-devtools-mcp";
+    ".local/bin/rust-analyzer-mcp".source = "${rust-analyzer-mcp}/bin/rust-analyzer-mcp";
+  };
 
   # ── Desktop associations ──────────────────────────────────
   xdg.mime.defaultApplications =
@@ -93,8 +76,6 @@ in
       loupe = "org.gnome.Loupe.desktop";
     in
     {
-      # OAuth and desktop deep links return to the native ChatGPT app.
-      "x-scheme-handler/codex" = "chatgpt.desktop";
       "image/jpeg" = loupe;
       "image/png" = loupe;
       "image/gif" = loupe;

@@ -1,0 +1,112 @@
+--- a/src/nautilus-application.c
++++ b/src/nautilus-application.c
+@@ -99,6 +99,11 @@
+     guint dbus_location_update_timeout_id;
+ 
+     NautilusWindow *last_active_window;
++
++    /* Not upstream: a hidden window, built in advance for the next one. */
++    NautilusWindow *spare_window;
++    gboolean building_spare;
++    guint spare_timeout_id;
+ };
+ 
+ G_DEFINE_FINAL_TYPE (NautilusApplication, nautilus_application, ADW_TYPE_APPLICATION)
+@@ -242,6 +247,42 @@
+     nautilus_module_extension_list_free (providers);
+ }
+ 
++static gboolean
++build_spare_window (gpointer user_data)
++{
++    NautilusApplication *self = user_data;
++
++    self->spare_timeout_id = 0;
++
++    if (self->spare_window == NULL)
++    {
++        /* It joins the application only when used, so that nothing takes it for
++         * an open window. */
++        self->building_spare = TRUE;
++        self->spare_window = nautilus_window_new ();
++        gtk_window_set_application (GTK_WINDOW (self->spare_window), NULL);
++        self->building_spare = FALSE;
++
++        /* Sets up drawing; the compositor sees no window until it is shown. */
++        gtk_widget_realize (GTK_WIDGET (self->spare_window));
++    }
++
++    return G_SOURCE_REMOVE;
++}
++
++/* Only for an instance that stays, see main (). */
++static void
++schedule_spare_window (NautilusApplication *self,
++                       guint                delay_ms)
++{
++    if (g_getenv ("NAUTILUS_PERSIST") != NULL &&
++        self->spare_window == NULL && self->spare_timeout_id == 0)
++    {
++        self->spare_timeout_id = g_timeout_add_full (G_PRIORITY_LOW, delay_ms,
++                                                     build_spare_window, self, NULL);
++    }
++}
++
+ NautilusWindow *
+ nautilus_application_create_window (NautilusApplication *self)
+ {
+@@ -253,7 +294,17 @@
+ 
+     g_return_val_if_fail (NAUTILUS_IS_APPLICATION (self), NULL);
+ 
+-    window = nautilus_window_new ();
++    if (self->spare_window != NULL)
++    {
++        window = g_steal_pointer (&self->spare_window);
++        gtk_window_set_application (GTK_WINDOW (window), GTK_APPLICATION (self));
++    }
++    else
++    {
++        window = nautilus_window_new ();
++    }
++    /* Once this window is drawn and has loaded its folder. */
++    schedule_spare_window (self, 700);
+ 
+     maximized = g_settings_get_boolean
+                     (nautilus_window_state, NAUTILUS_WINDOW_STATE_MAXIMIZED);
+@@ -1110,6 +1161,8 @@
+                              "changed",
+                              G_CALLBACK (icon_theme_changed_callback),
+                              NULL, G_CONNECT_DEFAULT);
++
++    schedule_spare_window (self, 0);
+ }
+ 
+ static gboolean
+@@ -1259,7 +1312,7 @@
+ 
+     GTK_APPLICATION_CLASS (nautilus_application_parent_class)->window_added (app, window);
+ 
+-    if (NAUTILUS_IS_WINDOW (window))
++    if (NAUTILUS_IS_WINDOW (window) && !self->building_spare)
+     {
+         self->windows = g_list_prepend (self->windows, window);
+         g_signal_connect_swapped (window, "locations-changed",
+@@ -1279,7 +1332,7 @@
+ 
+     GTK_APPLICATION_CLASS (nautilus_application_parent_class)->window_removed (app, window);
+ 
+-    if (NAUTILUS_IS_WINDOW (window))
++    if (NAUTILUS_IS_WINDOW (window) && !self->building_spare)
+     {
+         self->windows = g_list_remove_all (self->windows, window);
+         g_signal_handlers_disconnect_by_func (window, schedule_dbus_location_update, app);
+@@ -1288,7 +1341,7 @@
+     }
+ 
+     /* if this was the last window, close the previewer */
+-    if (self->windows == NULL)
++    if (self->windows == NULL && !self->building_spare)
+     {
+         g_signal_emit (self, signals[LAST_WINDOW_CLOSED], 0);
+     }

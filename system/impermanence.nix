@@ -89,6 +89,30 @@ in
 
   systemd.services = listToAttrs (map mkPersistFileService persistedFiles);
 
+  # EasyPlay was renamed Zaun (2026-11-18): move its persisted data to the new names once,
+  # before the persistent directories are created and mounted. The app cannot move a
+  # mount point itself. Remove after the first boot on the new name.
+  system.activationScripts.zaunRenamePersist = {
+    deps = [ "users" "groups" ];
+    text = ''
+      for d in .config .local/share .local/state; do
+        old="${persistRoot}/home/${username}/$d/easyplay"
+        new="${persistRoot}/home/${username}/$d/zaun"
+        if [ -d "$old" ] && [ ! -e "$new" ]; then
+          mv "$old" "$new"
+          echo "zaun: moved $old to $new"
+        fi
+      done
+    '';
+  };
+  system.activationScripts.createPersistentStorageDirs.deps = [ "zaunRenamePersist" ];
+  # Paths the old version stored (the Steam runtime's install) keep resolving.
+  systemd.tmpfiles.rules = [
+    "L /home/${username}/.config/easyplay - - - - /home/${username}/.config/zaun"
+    "L /home/${username}/.local/share/easyplay - - - - /home/${username}/.local/share/zaun"
+    "L /home/${username}/.local/state/easyplay - - - - /home/${username}/.local/state/zaun"
+  ];
+
   environment.persistence."/persist" = {
     hideMounts = true;
 
@@ -106,14 +130,13 @@ in
       "/var/lib/bluetooth"
       "/var/lib/coolercontrol" # daemon plugins
       "/var/lib/OpenRGB" # device detection and server settings
-      "/var/lib/idle-update" # pending-update marker, so an interrupted download resumes after reboot
+      "/var/lib/clef-watch" # what is normal for this computer, so that a reboot does not learn an intruder as normal
+      "/var/lib/idle-update" # prefetch state: pending marker (resume after reboot), rev and status for `os upgrade`, next-check time
       # Containers / virtualisation
       "/var/lib/docker"
       "/var/lib/containers"
       "/var/lib/libvirt"
       "/var/lib/minepanel" # panel database, Minecraft servers, worlds, and backups
-      # Sandboxed Brave private profile (host path)
-      "/var/lib/brave-private"
       # Journal
       "/var/log"
     ];
@@ -121,13 +144,16 @@ in
     files = [
       "/etc/machine-id"
       "/etc/remote-control.token"
-      # /root/.ssh/id_ed25519 is intentionally NOT bind-persisted: agenix reads
-      # /persist/root/.ssh/id_ed25519 directly (age.identityPaths), so the bind is
+      # The key for the secrets is intentionally NOT bind-persisted: agenix reads
+      # /persist/root/.ssh/agenix_ed25519 directly (age.identityPaths), so the bind is
       # redundant and only collides with the existing key before the wipe.
     ];
 
     # Home is wiped too — only these user paths survive. REVIEW & EXTEND:
-    # anything in /home not listed here is destroyed on every boot.
+    # anything in /home not listed here is destroyed on every boot. Apps in
+    # added-apps/ say themselves what they keep (app.json, and `persist` in
+    # sandbox.nix); Nixbox adds that, its own history and /var/lib/sandboxed.
+    # Here: everything else, and paths several programs share.
     users.${username} = {
       directories = [
         "system-conf" # the flake repo — explicitly kept
@@ -140,45 +166,34 @@ in
           mode = "0700";
         }
         ".symposium" # agent configuration, plugin sources and sync state
-        {
-          directory = ".config/ChatGPT"; # desktop app sign-in and project state
-          mode = "0700";
-        }
-        {
-          directory = ".config/Codex"; # desktop app profile and sign-in
-          mode = "0700";
-        }
-        {
-          directory = ".config/browser-harness"; # browser-use auth, agent workspace, and recordings
-          mode = "0700";
-        }
         ".claude"
+        {
+          directory = ".happier"; # Happier credentials, machine key, sessions (modules/happier.nix)
+          mode = "0700";
+        }
         ".local/bin" # user-installed launchers, including the Blender MCP server
         ".local/share/uv/tools/blender-mcp" # official Blender MCP Python environment
         "projects"
-        ".anydesk"
         ".config/blender" # Blender preferences and Blender Lab MCP extension
-        ".config/BraveSoftware" # browser profile (logins, cookies, history)
         {
-          directory = ".config/linux-rtx-vsr"; # native enhancement settings
-          mode = "0700";
-        }
-        {
-          directory = ".local/state/linux-rtx-vsr"; # private backend state and logs
-          mode = "0700";
-        }
-        {
-          directory = ".local/share/linux-rtx-vsr"; # application-owned runtime data
-          mode = "0700";
-        }
-        {
-          directory = ".local/share/misterdownloadmanager"; # download list, settings, IPC token, torrents state
+          directory = ".local/share/brave-cachyos"; # CachyOS Brave profile copy + its own keyring (~/.local/bin/brave-cachyos)
           mode = "0700";
         }
         ".config/lact" # UI settings for the GPU control app
         ".config/openrazer" # remembered Razer device settings
         ".config/openvr" # SteamVR runtime paths
-        ".local/share/umu"
+        {
+          directory = ".config/zaun"; # preferences (Zaun, formerly EasyPlay)
+          mode = "0700";
+        }
+        {
+          directory = ".local/share/zaun"; # library database, prefixes, runtimes, artwork
+          mode = "0700";
+        }
+        {
+          directory = ".local/state/zaun"; # application and session logs, window geometry
+          mode = "0700";
+        }
         ".local/share/atuin"
         ".local/share/zoxide"
         ".local/share/direnv" # direnv allow/deny decisions must survive home rollback
@@ -188,16 +203,25 @@ in
           mode = "0700";
         }
         ".local/share/nautilus/tags" # file tags and metadata database
-        {
-          directory = ".config/PowerMonitor"; # WireView settings, LAN secret, and logs
-          mode = "0700";
-        }
-        {
-          directory = ".local/share/PowerMonitor"; # WireView device profiles
-          mode = "0700";
-        }
         ".local/state/ghostty"
+        {
+          directory = ".msf4"; # Metasploit history, workspaces, loot (may hold captured credentials), msfdb config
+          mode = "0700";
+        }
         ".local/state/vicinae" # onboarding completion and telemetry state
+        {
+          directory = ".local/state/semsearch"; # semantic file search index (modules/semantic-search.nix)
+          mode = "0700";
+        }
+        ".config/kammil" # AI autocomplete: settings (modules/kammil.nix)
+        {
+          directory = ".local/share/kammil"; # downloaded model, statistics, encrypted typing history
+          mode = "0700";
+        }
+        {
+          directory = ".local/state/steam-updates"; # denied games and their real install state (modules/steam-updates.nix)
+          mode = "0700";
+        }
         ".local/state/wireplumber" # selected audio devices, routes, and stream settings
         ".slim" # services/slim.nix ReadWritePaths
         ".npm-global"
@@ -218,37 +242,6 @@ in
           mode = "0700";
         }
         ".steam" # Steam locator symlinks + registry.vdf/token; small, complements Steam above
-        ".config/Signal"
-        {
-          directory = ".config/discord"; # Discord login, settings, and pinned-module links
-          mode = "0700";
-        }
-        ".config/photocraft" # PhotoCraft settings
-        ".config/filmcraft" # FilmCraft settings
-        {
-          directory = ".config/wordcraft"; # WordCraft settings and recovery data
-          mode = "0700";
-        }
-        {
-          directory = ".config/app.mangodisk.desktop"; # MangoDisk preferences and exclusions
-          mode = "0700";
-        }
-        {
-          directory = ".local/share/app.mangodisk.desktop"; # MangoDisk history and webview state
-          mode = "0700";
-        }
-        {
-          directory = ".config/com.abdurrahim.DigUp"; # selected folders and search settings
-          mode = "0700";
-        }
-        {
-          directory = ".local/share/digup"; # search indexes and downloaded embedding model
-          mode = "0700";
-        }
-        {
-          directory = ".local/share/com.abdurrahim.DigUp"; # Tauri webview state
-          mode = "0700";
-        }
         ".config/Code"
         {
           directory = ".config/opencode";
@@ -267,24 +260,14 @@ in
         ".npm"
         ".cache/ghfs"
         ".cache/qsh"
-        ".cache/BraveSoftware"
         ".cache/vicinae"
-        ".cache/umu"
         ".cache/nix"
         ".cache/nvidia" # NVIDIA GLCache (compiled GPU shaders); without it every boot recompiles shaders → first-launch stutter in games/GPU apps on the RTX 5090. Self-invalidates on driver bumps.
         ".cache/fontconfig" # per-user fontconfig cache; skips the fc-cache font rescan that hangs the first font-heavy GUI app for seconds after a wipe. Re-keyed (partially regenerated) when a rebuild changes the font set, but valid across plain reboots.
         ".cache/cliphist" # clipboard history db
         ".local/share/com.pais.handy"
-        ".sklauncher"
-        {
-          directory = ".local/share/horizon-launcher"; # releases, prepared Minecraft assets, and launcher settings
-          mode = "0700";
-        }
-        ".config/sklauncher" # SKlauncher 4 Electron settings and sign-in
 
         ".pki" # NSS cert db (client certs)
-        "best-minecraft-ever"
-        ".minecraft"
         ".config/ghfs"
         # ── Desktop/app state the first wipe destroyed; recovered from the
         #    pre-wipe backup snapshot into /persist. Each line notes what broke.

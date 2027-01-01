@@ -31,22 +31,15 @@ free:
 # Alias for `os free`
 space: free
 
-# Guarded full flake update, build, diff, and activation
-update-system:
-    @zsh -f -i -c 'source "$HOME/system-conf/config/zsh/update.zsh"; update'
+# Update the system: pull the prefetched GitHub commit, build, show the diff, ask, activate (--status: report only; app names: only those apps)
+upgrade *args:
+    @zsh -f -i -c 'source "$HOME/system-conf/config/zsh/update.zsh"; _os_upgrade "$@"' -- {{args}}
 
-# Rebuild the frozen lock file without advancing system packages
-rebuild:
-    @zsh -f -i -c 'source "$HOME/system-conf/config/zsh/update.zsh"; update --no-input-update'
+alias update := upgrade
 
-# Explicit name for advancing the locked package set
-upgrade: update-system
-
-# Refresh maintained package pins and their dedicated inputs, then rebuild
-update:
-    @bash "$HOME/system-conf/nix-packages/update.sh"
-    @cd "$HOME/system-conf" && nix flake update nixpkgs-packages noctalia
-    @zsh -f -i -c 'source "$HOME/system-conf/config/zsh/update.zsh"; update --no-input-update'
+# Open the Nixbox window
+apps:
+    @setsid -f nixbox >/dev/null 2>&1
 
 # Diagnose Btrfs, Nix, containers, logs, caches, and user data
 storage:
@@ -55,7 +48,7 @@ storage:
 
 # Re-link dotfiles into ~/.config/ without a full rebuild
 link:
-    nix eval --raw "$HOME/system-conf#nixosConfigurations.default.config.system.userActivationScripts.script" | bash
+    nix eval --raw "$HOME/system-conf#nixosConfigurations.${NIXOS_CONFIGURATION:-default}.config.system.userActivationScripts.script" | bash
 
 logs:
     @just --justfile ~/system-conf/config/justfile --list | grep logs-
@@ -214,6 +207,10 @@ secret action="" name="":
     rules="$dir/secrets.nix"
     action="{{action}}"
     name="{{name}}"
+    # The key that decrypts the secrets is readable by root only (age.identityPaths).
+    root_key=/persist/root/.ssh/agenix_ed25519
+    [ -d /persist ] || root_key=/etc/ssh/ssh_host_ed25519_key # the Mac
+    decrypt() { sudo "$(command -v agenix)" -d "$1" -i "$root_key"; }
 
     # fzf-pick an existing secret name (without the .age suffix)
     pick() { basename -a -s .age "$dir"/*.age | fzf --prompt='secret ❯ ' --height=40% --reverse; }
@@ -228,16 +225,26 @@ secret action="" name="":
             exit 1
         fi
         # agenix -d reads RULES from ./secrets.nix and uses the file's basename
-        # as the rule key, so run it from inside the secrets dir. Decrypts with
-        # ~/.ssh/id_ed25519 (the recipient key in secrets.nix).
-        cd "$dir" && agenix -d "$name.age"
+        # as the rule key, so run it from inside the secrets dir.
+        cd "$dir" && decrypt "$name.age"
         ;;
       edit)
         [ -n "$name" ] || { name=$(pick) || exit 0; }
         name="${name%.age}"
-        # agenix re-encrypts to every recipient in secrets.nix on save (no-op
-        # if the content is unchanged).
-        cd "$dir" && agenix -e "$name.age"
+        # Only decrypting needs root. The editor runs as the user on a private copy
+        # in memory; agenix then encrypts it to every recipient in secrets.nix.
+        cd "$dir"
+        tmp=$(mktemp -d -p "$XDG_RUNTIME_DIR")
+        trap 'rm -rf -- "$tmp"' EXIT
+        decrypt "$name.age" > "$tmp/before"
+        cp -- "$tmp/before" "$tmp/$name.txt"
+        ${EDITOR:-nvim} "$tmp/$name.txt"
+        if cmp -s -- "$tmp/before" "$tmp/$name.txt"; then
+            echo "$name.age is unchanged."
+        else
+            agenix -e "$name.age" < "$tmp/$name.txt"
+            echo "Saved $dir/$name.age"
+        fi
         ;;
       add)
         [ -n "$name" ] || { echo "Usage: secret add <name>" >&2; exit 1; }

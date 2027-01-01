@@ -37,8 +37,30 @@
     steam-cleaner.url = "github:abdulrahman1s/steam-cleaner";
     steam-cleaner.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Pick up a new release with `nix flake update zaun`.
+    zaun.url = "github:zaunchat/zaun-app";
+    zaun.inputs.nixpkgs.follows = "nixpkgs";
+
     github-fs.url = "github:abdulrahman1s/github-fs";
     github-fs.inputs.nixpkgs.follows = "nixpkgs";
+
+    nixbox.url = "github:abdulrahman1s/nixbox";
+    nixbox.inputs.nixpkgs.follows = "nixpkgs";
+    nixbox.inputs.nixpak.follows = "nixpak"; # its sandbox
+    nixbox.inputs.impermanence.follows = "impermanence";
+
+    kammil.url = "github:abdulrahman1s/kammil";
+    kammil.inputs.nixpkgs.follows = "nixpkgs";
+
+    task-window.url = "github:abdulrahman1s/task-window";
+    task-window.inputs.nixpkgs.follows = "nixpkgs";
+
+    iclip.url = "github:abdulrahman1s/iclip";
+    iclip.inputs.nixpkgs.follows = "nixpkgs";
+
+    # NixOS for Apple Silicon (hosts/macbook). It keeps its own nixpkgs: with that its
+    # kernel and drivers come from its cache instead of being compiled.
+    aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
 
     impermanence.url = "github:nix-community/impermanence";
     impermanence.inputs.nixpkgs.follows = "nixpkgs";
@@ -55,14 +77,13 @@
 
   };
 
-  outputs = { self, nixpkgs, agenix, nixpak, nixos-hardware, nix-cachyos-kernel, noctalia, github-fs, qsh, steam-cleaner, impermanence, hjem, disko, ... } @ inputs:
+  outputs = { self, nixpkgs, agenix, nixos-hardware, nix-cachyos-kernel, noctalia, github-fs, qsh, steam-cleaner, zaun, nixbox, kammil, impermanence, hjem, disko, ... } @ inputs:
     let
       system = "x86_64-linux";
       userArgs = import ./specialArgs.nix;
       # Reuse the system's nixpkgs instance. System modules consume these packages
       # through inputs.self, and a separate import costs about a second per rebuild.
       pkgs = self.nixosConfigurations.default.pkgs;
-      maintainedPackages = import ./nix-packages { inherit pkgs inputs; };
       recoverySystem = self.nixosConfigurations.recovery.config.system.build.toplevel;
       recoveryDiskoScript = self.nixosConfigurations.recovery.config.system.build.diskoScript;
       recoveryDiskoUnmountScript = self.nixosConfigurations.recovery.config.system.build.unmount;
@@ -148,7 +169,12 @@
           agenix.nixosModules.default
           qsh.nixosModules.default
           steam-cleaner.nixosModules.default
+          zaun.nixosModules.default
           github-fs.nixosModules.default
+          nixbox.nixosModules.default
+          kammil.nixosModules.default
+          inputs.task-window.nixosModules.default
+          inputs.iclip.nixosModules.default
           impermanence.nixosModules.impermanence
           hjem.nixosModules.default
           {
@@ -170,6 +196,8 @@
           ./configuration.nix
         ];
       };
+
+      nixosConfigurations.macbook = import ./hosts/macbook/system.nix { inherit inputs userArgs; };
 
       nixosConfigurations.recovery = nixpkgs.lib.nixosSystem {
         inherit system;
@@ -198,7 +226,6 @@
       };
 
       packages.${system} = {
-        inherit (maintainedPackages) codex chatgpt photocraft filmcraft sklauncher mangodisk claude-code brave-origin noctalia niri;
         recovery-partition = recoveryPartition;
         recovery-update = recoveryUpdate;
         recovery-usb = recoveryUsb;
@@ -228,14 +255,6 @@
       checks.${system} = {
         nixos = self.nixosConfigurations.default.config.system.build.toplevel;
         recovery = recoverySystem;
-        pathbinding =
-          import ./sandboxed-apps/test-pathbinding.nix { inherit pkgs nixpak; };
-        sandbox-gpu-devices =
-          import ./sandboxed-apps/test-gpu-devices.nix { inherit pkgs nixpak; };
-        sandbox-system-trust =
-          import ./sandboxed-apps/test-system-trust.nix { inherit pkgs nixpak; };
-        sandbox-runtime-isolation =
-          import ./sandboxed-apps/test-runtime-isolation.nix { inherit pkgs nixpak; };
       };
     };
 }

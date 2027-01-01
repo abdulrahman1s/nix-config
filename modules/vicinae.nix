@@ -1,4 +1,4 @@
-{ pkgs, lib, username, ... }:
+{ isMac, pkgs, lib, username, ... }:
 
 let
   extensionsRepo = pkgs.fetchFromGitHub {
@@ -86,7 +86,25 @@ let
       }
     );
 
-  extensions = {
+  # Opens a search result at its page, moment or line; the same derivation is
+  # on PATH through modules/semantic-search.nix.
+  semsearchOpen = pkgs.addedApps.semsearch-open;
+
+  # The Mac has neither the file search nor containers.
+  extensions = removeAttrs allExtensions (lib.optionals isMac [ "semantic-search" "podman" ]);
+
+  allExtensions = {
+    # Front end of the local semantic file search (modules/semantic-search.nix
+    # runs the service it talks to).
+    semantic-search = mkVicinaeExtension {
+      pname = "vicinae-extension-semantic-search";
+      src = ../config/vicinae/extensions/semantic-search;
+      postPatch = ''
+        substituteInPlace src/open.ts \
+          --replace-fail '@semsearchOpen@' '${semsearchOpen}/bin/semsearch-open'
+      '';
+    };
+
     stocks = mkVicinaeExtension {
       pname = "vicinae-extension-stocks";
       src = "${extensionsRepo}/extensions/stocks";
@@ -108,22 +126,49 @@ let
 
     google-search = mkRayCastExtension {
       name = "google-search";
-      lockRoot = ../local-packages/vicinae-locks/google-search;
+      lockRoot = ../config/vicinae/locks/google-search;
       rev = "870667fc671801a467deb7c4c7fc72992efe3820";
       hash = "sha256-yqY2OliYYHHW7TiCsrbb8qxEHJhY2gRZ90ZlDxHmUng=";
     };
 
     google-translate = mkRayCastExtension {
       name = "google-translate";
-      lockRoot = ../local-packages/vicinae-locks/google-translate;
+      lockRoot = ../config/vicinae/locks/google-translate;
       rev = "870667fc671801a467deb7c4c7fc72992efe3820";
       hash = "sha256-xTA6Aa+cTmpGu80BokfFaHCGWOLCSWE1SrYhqSOi/Jo=";
     };
   };
 
   extDir = "/home/${username}/.local/share/vicinae/extensions";
+
+  # Pinned in the Noctalia dock. The packaged vicinae.desktop runs
+  # `vicinae server --replace`, which would restart the running server instead
+  # of opening the window. Noctalia skips NoDisplay entries when resolving pins,
+  # so this one has to stay visible.
+  dockEntry = pkgs.makeDesktopItem {
+    name = "vicinae-toggle";
+    desktopName = "Vicinae Launcher";
+    comment = "Open or close the Vicinae launcher";
+    exec = "vicinae toggle";
+    icon = "vicinae";
+    categories = [ "Utility" ];
+    startupNotify = false;
+  };
+
+  # Second dock pin: same deeplink as the Ctrl+Shift+Space niri bind.
+  semanticSearchDockEntry = pkgs.makeDesktopItem {
+    name = "vicinae-semantic-search";
+    desktopName = "Search Files by Meaning";
+    comment = "Open Vicinae semantic file search";
+    exec = ''vicinae "vicinae://launch/@local/semantic-search/search?toggle=true"'';
+    icon = "${../config/vicinae/extensions/semantic-search/assets/extension_icon.png}";
+    categories = [ "Utility" ];
+    startupNotify = false;
+  };
 in
 {
+  users.users.${username}.packages = [ dockEntry ] ++ lib.optional (!isMac) semanticSearchDockEntry;
+
   # Niri starts the packaged service after importing its Wayland environment.
   # Recover promptly after crashes instead of leaving the launcher unavailable.
   systemd.user.services.vicinae = {

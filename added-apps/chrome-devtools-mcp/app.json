@@ -1,0 +1,15 @@
+{
+  "name": "Chrome DevTools MCP",
+  "summary": "Browser control for agents",
+  "category": "AI",
+  "kind": "cli",
+  "command": "chrome-devtools-mcp",
+  "icon": "",
+  "type": "npm",
+  "repo": "ChromeDevTools/chrome-devtools-mcp",
+  "tag": "chrome-devtools-mcp-v{v}",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

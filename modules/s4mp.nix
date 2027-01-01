@@ -4,7 +4,7 @@
 let
   # Native exception: S4MP shares the installed game's Proton prefix and hands
   # Start Game to host Steam. Another sandbox would split that launch context.
-  s4mp = pkgs.callPackage ../local-packages/s4mp.nix {
+  s4mp = pkgs.addedApps.s4mp.override {
     steam = config.programs.steam.package;
     protontricks = config.programs.steam.protontricks.package;
     winePrefix = "/mnt/990Pro/SteamLibrary/steamapps/compatdata/1222670/pfx";

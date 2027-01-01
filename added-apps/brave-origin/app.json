@@ -1,0 +1,38 @@
+{
+  "name": "Brave Origin",
+  "summary": "Web browser",
+  "category": "Internet",
+  "kind": "gui",
+  "command": "brave-origin",
+  "aliases": [
+    "brave"
+  ],
+  "icon": "brave-origin",
+  "repo": "brave/brave-browser",
+  "tag": "v{v}",
+  "asset": "brave-origin_{v}_amd64.deb",
+  "assets": {
+    "aarch64-linux": "brave-origin_{v}_arm64.deb"
+  },
+  "allNotes": false,
+  "presets": [
+    "host-network",
+    "wayland",
+    "audio",
+    "microphone",
+    "gpu",
+    "notifications",
+    "secrets",
+    "systray",
+    "mpris",
+    "bluetooth",
+    "u2f"
+  ],
+  "folders": [
+    "Downloads",
+    "Documents",
+    "Pictures"
+  ],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -1,15 +1,21 @@
-{ config, ... }:
+{ config, lib, ... }:
 
 {
   imports = [
     ./cloudflare.nix
+    ./cloudflare-tunnel.nix
     ./avahi.nix
-    ./go2rtc.nix
+    ./cameras.nix
     ./idle-update.nix
+    ./docker-dns.nix
+    ./docker-list.nix
     ./minepanel.nix
     ./slim.nix
     ./wireview-hwmon.nix
-  ];
+  ]
+  # Ignored by Git, so a fresh clone and CI have none. After adding one here:
+  # git add --force --intent-to-add services/private/<file>, or Nix does not see it.
+  ++ lib.optionals (builtins.pathExists ./private) (lib.filesystem.listFilesRecursive ./private);
 
   # Docker's persisted restart policy can resurrect the old unmanaged Dozzle
   # container even after its route is removed. Retain the stopped container.

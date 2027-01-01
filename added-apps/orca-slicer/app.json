@@ -1,0 +1,22 @@
+{
+  "name": "OrcaSlicer",
+  "summary": "3D printing",
+  "category": "Other",
+  "kind": "gui",
+  "command": "orca-slicer",
+  "icon": "OrcaSlicer",
+  "type": "nixpkgs",
+  "presets": [
+    "wayland",
+    "gpu",
+    "network",
+    "discovery",
+    "portals",
+    "secrets"
+  ],
+  "folders": [
+    "Downloads"
+  ],
+  "configDir": "",
+  "dataDirs": []
+}

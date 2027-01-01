@@ -3,7 +3,7 @@
 let
   hardening = import ../system/hardening.nix;
   tokenPath = "/etc/remote-control.token";
-  noctalia = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia;
+  noctalia = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
   niriPackage = config.programs.niri.package;
   server = pkgs.writeText "remote-control-server.py" (
     builtins.replaceStrings

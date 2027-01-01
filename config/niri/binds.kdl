@@ -3,31 +3,38 @@ binds {
     Mod+Shift+Slash repeat=false { show-hotkey-overlay; }
 
     // ─── Applications ───
+    // `spawn` where no shell is needed. The programs in ~/.config/niri are
+    // added-apps/niri-launch-or-focus under several names (terminal/dotfiles.nix).
 
-    Mod+X hotkey-overlay-title="Open a Terminal " repeat=false { spawn-sh "~/.config/niri/niri-launch-or-focus 'ghostty +new-window' --id com.mitchellh.ghostty"; }
-    Mod+Shift+X hotkey-overlay-title="Cycle Terminals " repeat=false { spawn-sh "~/.config/niri/niri-launch-or-focus ghostty --id com.mitchellh.ghostty --focus-existing"; }
-    Mod+B hotkey-overlay-title="Open a Browser " repeat=false { spawn-sh "~/.config/niri/niri-launch-or-focus brave --id brave-origin --toggle-previous --focus-existing"; }
-    Mod+Shift+B hotkey-overlay-title="Open a Firefox " repeat=false { spawn-sh "~/.config/niri/niri-launch-or-focus firefox --id firefox --focus-existing"; }
-    Mod+N hotkey-overlay-title="Open a FileManager " repeat=false { spawn "nautilus" "-w"; }
+    // URGENT: the command runs before other programs, also on a busy computer.
+    // The message that `ghostty +new-window` sends, without starting a second Ghostty for it.
+    Mod+X hotkey-overlay-title="Open a Terminal " repeat=false { spawn-sh "URGENT=1 ~/.config/niri/niri-launch-or-focus 'busctl --user --quiet call com.mitchellh.ghostty /com/mitchellh/ghostty org.gtk.Actions Activate sava{sv} new-window 0 0 || ghostty +new-window' --id com.mitchellh.ghostty"; }
+    Mod+Shift+X hotkey-overlay-title="Cycle Terminals " repeat=false { spawn "~/.config/niri/niri-launch-or-focus" "ghostty" "--id" "com.mitchellh.ghostty" "--focus-existing"; }
+    Mod+B hotkey-overlay-title="Open a Browser " repeat=false { spawn-sh "URGENT=1 ~/.config/niri/niri-launch-or-focus brave --id brave-origin --toggle-previous --focus-existing"; }
+    Mod+Shift+B hotkey-overlay-title="Open a Firefox " repeat=false { spawn "~/.config/niri/niri-launch-or-focus" "firefox" "--id" "firefox" "--focus-existing"; }
+    // The same for the file manager; system/essential-apps.nix keeps it running.
+    Mod+N hotkey-overlay-title="Open a FileManager " repeat=false { spawn-sh "URGENT=1 ~/.config/niri/niri-launch-or-focus 'busctl --user --quiet call org.gnome.Nautilus /org/gnome/Nautilus org.gtk.Actions Activate sava{sv} new-window 0 0 || chrt --other 0 nautilus -w' --id org.gnome.Nautilus"; }
     Mod+Space hotkey-overlay-title="Open Launcher" repeat=false { spawn "vicinae" "toggle"; }
     Ctrl+Space hotkey-overlay-title="Toggle Handy Transcription" repeat=false { spawn "handy" "--toggle-transcription"; }
-    Ctrl+Shift+Space hotkey-overlay-title="Search files with DigUp" repeat=false { spawn "digup" "--toggle"; }
+    Ctrl+Shift+Space hotkey-overlay-title="Search Files by Meaning" repeat=false { spawn "vicinae" "vicinae://launch/@local/semantic-search/search?toggle=true"; }
     Mod+S hotkey-overlay-title="Screenshot Region" repeat=false { screenshot; }
     Mod+Shift+S hotkey-overlay-title="Screenshot Full Screen" repeat=false { screenshot-screen; }
-    Mod+P hotkey-overlay-title="Open Mission Center " repeat=false { spawn-sh "~/.config/niri/niri-launch-or-focus missioncenter --id io.missioncenter.MissionCenter --toggle-previous --focus-existing"; }
+    Mod+P hotkey-overlay-title="Open Mission Center " repeat=false { spawn "~/.config/niri/niri-launch-or-focus" "missioncenter" "--id" "io.missioncenter.MissionCenter" "--toggle-previous" "--focus-existing"; }
     Mod+V hotkey-overlay-title="Open Clipboard " repeat=false  { spawn "vicinae" "vicinae://launch/clipboard/history"; }
     Mod+E hotkey-overlay-title="Open Emoji Picker " repeat=false  { spawn "vicinae" "vicinae://launch/core/search-emojis"; }
 
 
-    Mod+M repeat=false hotkey-overlay-title="Open YT Music (Webapp)" { spawn-sh "~/.config/niri/niri-launch-or-focus-webapp music.youtube.com"; }
-    Mod+Y repeat=false hotkey-overlay-title="Open YouTube (Webapp)" { spawn-sh "~/.config/niri/niri-launch-or-focus-webapp youtube.com"; }
+    Mod+M repeat=false hotkey-overlay-title="Open YT Music (Webapp)" { spawn "~/.config/niri/niri-launch-or-focus-webapp" "music.youtube.com"; }
+    Mod+Y repeat=false hotkey-overlay-title="Open YouTube (Webapp)" { spawn "~/.config/niri/niri-launch-or-focus-webapp" "youtube.com"; }
     Mod+Shift+E repeat=false { expand-column-to-available-width; }
 
 
     // ─── Session ───
     // Mod+Alt+L hotkey-overlay-title="Lock screen"   { spawn-sh "noctalia msg session lock"; }
-    Mod+Shift+Q repeat=false { spawn-sh "noctalia msg panel-toggle session"; }
-    Mod+Ctrl+G hotkey-overlay-title="Toggle Game Mode" allow-inhibiting=false repeat=false { spawn-sh "~/.config/niri/game-mode toggle"; }
+    Mod+Shift+Q repeat=false { spawn "noctalia" "msg" "panel-toggle" "session"; }
+    Mod+Ctrl+G hotkey-overlay-title="Toggle Game Mode" allow-inhibiting=false repeat=false { spawn "~/.config/niri/game-mode" "toggle"; }
+    // Zaun's in-game overlay (chat and call controls); works while a game grabs the keyboard.
+    Shift+F1 hotkey-overlay-title="Toggle Zaun Overlay" allow-inhibiting=false repeat=false { spawn "zaun" "overlay" "toggle"; }
     // Keep an escape hatch available when a remote desktop client captures shortcuts.
     Mod+Ctrl+Escape hotkey-overlay-title="Toggle shortcut capture" allow-inhibiting=false repeat=false { toggle-keyboard-shortcuts-inhibit; }
 
@@ -35,13 +42,13 @@ binds {
     Mod+Escape repeat=false { close-window; }
     Mod+Q repeat=false { close-window; }
     Mod+T repeat=false { toggle-window-floating; }
-    Mod+D hotkey-overlay-title="Peek floating window to a bottom corner" repeat=false { spawn-sh "~/.config/niri/peek-floating-window"; }
-    Mod+Shift+D hotkey-overlay-title="Swap peeked-window corners" repeat=false { spawn-sh "~/.config/niri/peek-floating-window swap"; }
+    Mod+D hotkey-overlay-title="Peek floating window to a bottom corner" repeat=false { spawn "~/.config/niri/peek-floating-window"; }
+    Mod+Shift+D hotkey-overlay-title="Swap peeked-window corners" repeat=false { spawn "~/.config/niri/peek-floating-window" "swap"; }
     Mod+W repeat=false { toggle-column-tabbed-display; }
     Mod+C { center-column; }
 
     // ─── Focus ───
-    Mod+Tab hotkey-overlay-title="Cycle Windows of Current App" repeat=false { spawn-sh "~/.config/niri/cycle-same-app"; }
+    Mod+Tab hotkey-overlay-title="Cycle Windows of Current App" repeat=false { spawn "~/.config/niri/cycle-same-app"; }
     Mod+Left  { focus-column-left; }
     Mod+Right { focus-column-right; }
     Mod+Up    { focus-workspace-up; }
@@ -64,10 +71,10 @@ binds {
     Mod+Ctrl+Down  { move-window-down; }
 
     // ----- Media ----------
-    XF86AudioRaiseVolume  allow-when-locked=true { spawn-sh "wpctl set-volume -l 1.4 @DEFAULT_AUDIO_SINK@ 5%+"; }
-    XF86AudioLowerVolume  allow-when-locked=true { spawn-sh "wpctl set-volume -l 1.4 @DEFAULT_AUDIO_SINK@ 5%-"; }
-    XF86AudioMute         allow-when-locked=true repeat=false { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
-    XF86AudioMicMute      allow-when-locked=true repeat=false { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    XF86AudioRaiseVolume  allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1.4" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume  allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1.4" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute         allow-when-locked=true repeat=false { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute      allow-when-locked=true repeat=false { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
 
     // ─── Resize ───
     Mod+R           { switch-preset-column-width; }
@@ -76,21 +83,25 @@ binds {
     Mod+Equal       { set-column-width "+10%"; }
     Mod+Shift+Minus { set-window-height "-10%"; }
     Mod+Shift+Equal { set-window-height "+10%"; }
-    Mod+F repeat=false { spawn-sh "~/.config/niri/maximize-window"; }
+    // allow-inhibiting=false: remote-desktop viewers (Remmina) inhibit compositor
+    // shortcuts while focused, which would send Mod+F to the remote desktop.
+    Mod+F allow-inhibiting=false repeat=false { spawn "~/.config/niri/maximize-window"; }
 
-    Mod+Shift+F repeat=false { fullscreen-window; }
+    Mod+Shift+F allow-inhibiting=false repeat=false { fullscreen-window; }
 
     Mod+Comma  { consume-or-expel-window-left; }
     Mod+Period { consume-or-expel-window-right; }
 
-    Mod+WheelScrollDown  cooldown-ms=150  { spawn-sh "~/.config/niri/game-mode run ~/.config/niri/focus-column right"; }
-    Mod+WheelScrollUp    cooldown-ms=150  { spawn-sh "~/.config/niri/game-mode run ~/.config/niri/focus-column left"; }
-    Shift+WheelScrollDown cooldown-ms=150 { spawn-sh "~/.config/niri/game-mode run niri msg action focus-workspace-down"; }
-    Shift+WheelScrollUp   cooldown-ms=150 { spawn-sh "~/.config/niri/game-mode run niri msg action focus-workspace-up"; }
-    Mod+Shift+WheelScrollDown cooldown-ms=150 { spawn-sh "~/.config/niri/game-mode run niri msg action move-column-to-workspace-down"; }
-    Mod+Shift+WheelScrollUp   cooldown-ms=150 { spawn-sh "~/.config/niri/game-mode run niri msg action move-column-to-workspace-up"; }
-    Mod+Ctrl+WheelScrollDown  cooldown-ms=150 { spawn-sh "~/.config/niri/game-mode run niri msg action move-column-right"; }
-    Mod+Ctrl+WheelScrollUp    cooldown-ms=150 { spawn-sh "~/.config/niri/game-mode run niri msg action move-column-left"; }
+    // Built-in actions: a script per step took over 200 ms while the CPU was busy.
+    // game-mode turns these off with game-mode-binds.kdl.
+    Mod+WheelScrollDown  cooldown-ms=150  { focus-column-right; }
+    Mod+WheelScrollUp    cooldown-ms=150  { focus-column-left; }
+    Shift+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Shift+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
+    Mod+Shift+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
+    Mod+Shift+WheelScrollUp   cooldown-ms=150 { move-column-to-workspace-up; }
+    Mod+Ctrl+WheelScrollDown  cooldown-ms=150 { move-column-right; }
+    Mod+Ctrl+WheelScrollUp    cooldown-ms=150 { move-column-left; }
 
 
     // ─── Monitor ───
@@ -102,7 +113,10 @@ binds {
     // ─── Overview ───
     Mod+O repeat=false { toggle-overview; }
 
-    // ─── Power / Quit ───
+    // ─── Power ───
     Mod+Shift+P repeat=false { power-off-monitors; }
-    Ctrl+Alt+Delete repeat=false { quit; }
+
+    // Not a program but a message to one that is always running, so that it also
+    // works on an overloaded computer (modules/task-window.nix).
+    Ctrl+Alt+Delete hotkey-overlay-title="Show What Uses CPU and RAM" allow-inhibiting=false repeat=false { spawn "socket:task-window"; }
 }

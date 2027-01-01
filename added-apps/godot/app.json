@@ -1,0 +1,21 @@
+{
+  "name": "Godot Engine",
+  "summary": "Game engine",
+  "category": "Development",
+  "kind": "gui",
+  "command": "godot",
+  "icon": "godot",
+  "type": "nixpkgs",
+  "presets": [
+    "network",
+    "x11",
+    "gpu",
+    "audio",
+    "controller"
+  ],
+  "folders": [],
+  "configDir": "godot",
+  "dataDirs": [
+    ".local/share/godot"
+  ]
+}

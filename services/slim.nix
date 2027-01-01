@@ -2,12 +2,13 @@
 
 let
   hardening = import ../system/hardening.nix;
-  slim = pkgs.callPackage ../local-packages/slim.nix { };
+  slim = pkgs.addedApps.slim;
 
   slimServices = [
     { domain = "homeassistant"; port = 8123; }
     { domain = "homebridge"; port = 8581; }
     { domain = "vr"; port = 9999; }
+    { domain = "camera"; port = 8080; } # services/cameras.nix
     {
       domain = "minecraft";
       port = 3001;
@@ -31,8 +32,6 @@ in
 {
   # ── Slim – Local HTTPS Dev Proxy ──────────────────────────
   # To add/remove proxied services, edit slimServices in the top-level let block.
-  environment.systemPackages = [ slim ];
-
   # Pre-populate /etc/hosts with # slim markers so slim never needs to write it
   # (NixOS is read-only; generated from slimServices automatically).
   networking.extraHosts = builtins.concatStringsSep "\n"

@@ -69,6 +69,9 @@
          }
       },
       "applications": {
+         "preferences": {
+            "launchPrefix": "systemd-run --user --scope --collect --quiet --"
+         },
          "entrypoints": {
             "com.sandboxed.brave-vault": {
                "enabled": false

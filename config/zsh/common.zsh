@@ -16,6 +16,22 @@ codex-switch() {
   pkill -f codex
 }
 
+# Claude sessions go through Happier (modules/happier.nix) so they show up on
+# the phone; `command claude` runs the bare CLI. A leading `/resume` becomes
+# `--resume`: Happier would send it as the first prompt, and Claude would then
+# switch conversations behind Happier's back and end with nothing tracked.
+# Happier handles `--resume` itself and opens Claude's picker.
+claude() {
+  [[ $1 == /resume ]] && argv[1]=--resume
+  happier "$@"
+}
+
+# Same, bypassing permission prompts (`--yolo` also tells Happier so).
+claudex() {
+  [[ $1 == /resume ]] && argv[1]=--resume
+  happier --yolo "$@"
+}
+
 # Guard the interactive command against accidental reboots.
 reboot() {
   if read -q "REPLY?Reboot the PC now? [y/N] "; then

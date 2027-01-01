@@ -1,0 +1,15 @@
+{
+  "name": "TP-Link Decrypt",
+  "summary": "Decrypts TP-Link firmware files",
+  "category": "Development",
+  "kind": "cli",
+  "command": "tp-link-decrypt",
+  "icon": "",
+  "type": "source",
+  "repo": "robbins/tp-link-decrypt",
+  "follow": "commits",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

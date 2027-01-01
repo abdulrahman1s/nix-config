@@ -2,7 +2,7 @@
 { pkgs, username, ... }:
 
 let
-  librepods = pkgs.callPackage ../local-packages/librepods-noctalia.nix { };
+  librepods = pkgs.addedApps.librepods-noctalia;
 in
 
 {

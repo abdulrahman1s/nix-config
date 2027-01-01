@@ -1,0 +1,16 @@
+{
+  "name": "ModernGlass",
+  "summary": "Controls of the video player",
+  "category": "Media",
+  "kind": "cli",
+  "install": false,
+  "command": "",
+  "icon": "",
+  "type": "source",
+  "repo": "Demetter/ModernGlass",
+  "follow": "commits",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

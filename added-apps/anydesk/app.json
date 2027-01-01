@@ -1,0 +1,24 @@
+{
+  "name": "AnyDesk",
+  "summary": "Remote desktop",
+  "category": "Internet",
+  "kind": "gui",
+  "command": "anydesk",
+  "icon": "anydesk",
+  "type": "nixpkgs",
+  "presets": [
+    "network",
+    "x11",
+    "gpu",
+    "audio",
+    "notifications",
+    "systray"
+  ],
+  "folders": [
+    "Downloads"
+  ],
+  "configDir": "",
+  "dataDirs": [
+    ".anydesk"
+  ]
+}

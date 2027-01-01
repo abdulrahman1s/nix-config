@@ -1,0 +1,16 @@
+{
+  "name": "labwc Themes",
+  "summary": "Window borders of the recovery system",
+  "category": "System",
+  "kind": "cli",
+  "install": false,
+  "command": "",
+  "icon": "",
+  "type": "source",
+  "repo": "labwc/labwc-themes",
+  "follow": "commits",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

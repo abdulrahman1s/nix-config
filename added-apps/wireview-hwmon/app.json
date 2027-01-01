@@ -1,0 +1,17 @@
+{
+  "name": "WireView Kernel Module",
+  "summary": "GPU power readings for the system",
+  "category": "System",
+  "kind": "cli",
+  "install": false,
+  "kernelModule": true,
+  "command": "wireviewctl",
+  "icon": "",
+  "type": "source",
+  "repo": "emaspa/wireview-hwmon",
+  "tag": "v{v}",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

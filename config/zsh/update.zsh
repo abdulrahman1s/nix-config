@@ -1,8 +1,7 @@
-# Guarded NixOS update workflow.
+# NixOS updates and storage tools, run through `os` (config/justfile).
 #
-# `update` updates flake inputs, builds a candidate while watching free space,
-# shows the closure diff, then activates that exact pre-built closure.
-# `update --check` only prints the storage report.
+# `os upgrade` runs nixbox (modules/nixbox.nix), which builds the commit
+# idle-update prefetched in a copy of the checkout and installs that build.
 
 _smart_update_format_bytes() {
   local bytes="${1:-0}"
@@ -59,21 +58,6 @@ _smart_update_nix_reclaimable() {
   print -r -- "$dead_paths" \
     | xargs -r du -s -B1 -c -- 2>/dev/null \
     | awk '$2 == "total" { total += $1 } END { printf "%.0f\n", total }'
-}
-
-_smart_update_btrfs_min_bytes() {
-  btrfs filesystem usage -b / 2>/dev/null | awk '
-    /Free \(estimated\):/ {
-      for (i = 1; i <= NF; i++) {
-        if ($i == "(min:") {
-          value = $(i + 1)
-          gsub(/[^0-9]/, "", value)
-          print value
-          exit
-        }
-      }
-    }
-  '
 }
 
 _smart_update_print_top() {
@@ -549,7 +533,7 @@ update-storage() {
     fi
   else
     print
-    print -r -- "  System-state detail: authenticate with sudo, then run update --check"
+    print -r -- "  System-state detail: run os storage"
   fi
 
   if command -v docker >/dev/null && timeout 3s docker info >/dev/null 2>&1; then
@@ -757,294 +741,117 @@ storage-clean() {
   _smart_storage_clean_result "$before"
 }
 
-_smart_update_cleanup() {
-  local original_status="$1"
-  local current_hash
-
-  if [[ "$build_pid" == <-> ]] && kill -0 "$build_pid" 2>/dev/null; then
-    kill -TERM "$build_pid" 2>/dev/null
-    wait "$build_pid" 2>/dev/null
+_upgrade_duration() {
+  local seconds="$1"
+  if (( seconds < 3600 )); then
+    print -r -- "$(( seconds / 60 )) min"
+  elif (( seconds < 2 * 86400 )); then
+    print -r -- "$(( seconds / 3600 )) h"
+  else
+    print -r -- "$(( seconds / 86400 )) days"
   fi
-
-  if (( restore_lock )) && [[ -f "$lock_backup" ]]; then
-    current_hash=$(sha256sum "$lock_file" 2>/dev/null | awk '{ print $1 }')
-    if [[ -z "$lock_hash_after" || "$current_hash" == "$lock_hash_after" ]]; then
-      command cp -f -- "$lock_backup" "$lock_file"
-      print -u2 -- "update: restored the pre-update flake.lock after failure"
-    else
-      print -u2 -- "update: flake.lock changed concurrently; refusing to overwrite it"
-    fi
-    [[ -n "$candidate" ]] && command rm -f -- "$candidate"
-  fi
-
-  [[ -n "$lock_backup" ]] && command rm -f -- "$lock_backup"
-  [[ -n "$run_lock" ]] && command rmdir -- "$run_lock" 2>/dev/null
-  return "$original_status"
 }
 
-update() {
+# `os upgrade --status`: what idle-update.service is doing, from the state it
+# keeps in /var/lib/idle-update, and whether its commit is newer than the
+# checkout.
+_upgrade_status() {
   emulate -L zsh
-  setopt LOCAL_TRAPS PIPE_FAIL NO_NOTIFY
 
   local flake="$HOME/system-conf"
-  local attr="$flake#nixosConfigurations.default.config.system.build.toplevel"
-  local lock_file="$flake/flake.lock"
-  local candidate="/tmp/nixos-update-${UID}"
-  local candidate_path
-  local lock_backup="" lock_hash_after="" run_lock=""
-  local restore_lock=0 update_inputs=1 assume_yes=0 check_only=0
-  local start_target=$((35 * 1024 * 1024 * 1024))
-  local gc_trigger=$((25 * 1024 * 1024 * 1024))
-  local emergency_floor=$((20 * 1024 * 1024 * 1024))
-  local btrfs_start_floor=$((20 * 1024 * 1024 * 1024))
-  local btrfs_emergency_floor=$((8 * 1024 * 1024 * 1024))
-  local btrfs_activation_floor=$((12 * 1024 * 1024 * 1024))
-  local boot_floor=$((256 * 1024 * 1024))
-  local root_free btrfs_min boot_free answer build_pid="" build_status dirty_count
-  local activation_action candidate_nvidia_module candidate_nvidia_version loaded_nvidia_version
+  local state_dir=/var/lib/idle-update
+  local now active key value rev ahead next pace
+  local -A st
+  now=$(date +%s)
 
-  while (( $# )); do
-    case "$1" in
-      --check)
-        check_only=1
+  if [[ -r "$state_dir/status" ]]; then
+    while IFS='=' read -r key value; do
+      st[$key]="$value"
+    done < "$state_dir/status"
+  fi
+  active=$(systemctl show --property=ActiveState --value idle-update.service)
+
+  print -r -- "Background update (idle-update)"
+  if [[ "$active" == (activating|active) ]]; then
+    pace="about 1 Mbit/s"
+    [[ -e "${XDG_RUNTIME_DIR:-/run/user/$UID}/idle-update-away" ]] && pace="20 Mbit/s while you are away"
+    print -r -- "  Now:        running at $pace: ${st[message]:-starting}"
+  elif [[ "${st[state]}" == (checking|downloading) ]]; then
+    if [[ -e /run/idle-update-watch/yielded ]]; then
+      print -r -- "  Now:        paused for a local system build; resumes at the next idle hour"
+    else
+      print -r -- "  Now:        interrupted; resumes after boot or at the next idle hour"
+    fi
+  else
+    case "${st[state]}" in
+      ready)
+        print -r -- "  Last run:   ready, $(_upgrade_duration $(( now - st[since] ))) ago: ${st[message]}"
         ;;
-      --no-input-update)
-        update_inputs=0
+      waiting-for-cache)
+        print -r -- "  Last run:   waiting for CI's binary cache, $(_upgrade_duration $(( now - st[since] ))) ago: ${st[message]}"
         ;;
-      --yes|-y)
-        assume_yes=1
-        ;;
-      --help|-h)
-        print -r -- "Usage: update [--check] [--no-input-update] [--yes]"
-        print -r -- "  --check            storage diagnosis only"
-        print -r -- "  --no-input-update  build the current lock file"
-        print -r -- "  --yes, -y          activate after a successful guarded build"
-        return 0
+      failed)
+        print -r -- "  Last run:   failed ${st[failures]} time(s) in a row, last $(_upgrade_duration $(( now - st[since] ))) ago: ${st[message]}"
+        print -r -- "              journalctl -u idle-update"
         ;;
       *)
-        print -u2 -- "update: unknown option: $1"
-        print -u2 -- "Try: update --help"
-        return 2
+        print -r -- "  Last run:   none yet"
         ;;
     esac
-    shift
-  done
-
-  update-storage || return
-  (( check_only )) && return 0
-
-  [[ -d "$flake" && -f "$flake/flake.nix" && -f "$lock_file" ]] || {
-    print -u2 -- "update: expected a flake with flake.lock at $flake"
-    return 1
-  }
-
-  dirty_count=$(git -C "$flake" status --porcelain=v1 2>/dev/null | wc -l)
-  if (( dirty_count > 0 )); then
-    print -r -- "Working tree: $dirty_count uncommitted path(s); the candidate will include them."
   fi
 
-  run_lock="${XDG_RUNTIME_DIR:-/tmp}/nixos-smart-update-${UID}.lock"
-  if ! command mkdir -- "$run_lock" 2>/dev/null; then
-    print -u2 -- "update: another update appears to be running ($run_lock)"
-    return 1
-  fi
-
-  lock_backup=$(mktemp "/tmp/nixos-update-lock-${UID}.XXXXXX") || {
-    command rmdir -- "$run_lock"
-    return 1
-  }
-  command cp -- "$lock_file" "$lock_backup" || {
-    command rm -f -- "$lock_backup"
-    command rmdir -- "$run_lock"
-    return 1
-  }
-
-  {
-    trap 'return 130' INT
-    trap 'return 143' TERM HUP
-
-  root_free=$(_smart_update_free_bytes /)
-  btrfs_min=$(_smart_update_btrfs_min_bytes)
-  [[ "$btrfs_min" == <-> ]] || btrfs_min="$root_free"
-  boot_free=$(_smart_update_free_bytes /boot)
-
-  if (( boot_free < boot_floor )); then
-    print -u2 -- "update: refusing to continue: /boot has only $(_smart_update_format_bytes "$boot_free") free"
-    print -u2 -- "Required safety floor: $(_smart_update_format_bytes "$boot_floor")"
-    print -u2 -- "The configured Limine generation limit will prevent this after it is activated."
-    return 1
-  fi
-
-  if (( root_free < start_target || btrfs_min < btrfs_start_floor )); then
-    print -u2 -- "update: root does not meet the safe Btrfs start margins"
-    print -u2 -- "  df free: $(_smart_update_format_bytes "$root_free") (need $(_smart_update_format_bytes "$start_target"))"
-    print -u2 -- "  conservative Btrfs free: $(_smart_update_format_bytes "$btrfs_min") (need $(_smart_update_format_bytes "$btrfs_start_floor"))"
-    if [[ -t 0 && -t 1 ]]; then
-      printf 'Run safe Nix GC (keeps all system generations)? [Y/n] '
-      IFS= read -r answer
-      if [[ -z "$answer" || "$answer" == [yY] ]]; then
-        sudo nix-store --gc || return
-        root_free=$(_smart_update_free_bytes /)
-        btrfs_min=$(_smart_update_btrfs_min_bytes)
-        [[ "$btrfs_min" == <-> ]] || btrfs_min="$root_free"
-      fi
-    fi
-    if (( root_free < start_target || btrfs_min < btrfs_start_floor )); then
-      print -u2 -- "update: safe start margins are still not met; refusing to build"
-      print -u2 -- "Inspect the report above. No generations or container data were deleted."
-      return 1
-    fi
-  fi
-
-  if (( update_inputs )); then
-    print -r -- "Updating flake inputs..."
-    restore_lock=1
-    (
-      builtin cd -- "$flake" &&
-        nix flake update
-    ) || return
-    lock_hash_after=$(sha256sum "$lock_file" | awk '{ print $1 }') || return
-  fi
-
-  print
-  print -r -- "Evaluating the build plan..."
-  nix build "$attr" --dry-run \
-    --option min-free "$gc_trigger" \
-    --option max-free "$start_target" || return
-
-  command rm -f -- "$candidate"
-  print
-  print -r -- "Building with live df and conservative Btrfs safety floors..."
-  nix build "$attr" \
-    --out-link "$candidate" \
-    --print-build-logs \
-    --option min-free "$gc_trigger" \
-    --option max-free "$start_target" &
-  build_pid=$!
-
-  build_status=0
-  while kill -0 "$build_pid" 2>/dev/null; do
-    root_free=$(_smart_update_free_bytes /)
-    btrfs_min=$(_smart_update_btrfs_min_bytes)
-    [[ "$btrfs_min" == <-> ]] || btrfs_min="$root_free"
-    if (( root_free < emergency_floor || btrfs_min < btrfs_emergency_floor )); then
-      print -u2 -- "update: emergency floor reached; stopping the build"
-      print -u2 -- "  df free: $(_smart_update_format_bytes "$root_free")"
-      print -u2 -- "  conservative Btrfs free: $(_smart_update_format_bytes "$btrfs_min")"
-      kill -TERM "$build_pid" 2>/dev/null
-      wait "$build_pid" 2>/dev/null
-      build_status=75
-      break
-    fi
-    sleep 2
-  done
-
-  if (( build_status == 0 )); then
-    wait "$build_pid"
-    build_status=$?
-  fi
-  (( build_status == 0 )) || {
-    command rm -f -- "$candidate"
-    if (( root_free < gc_trigger )); then
-      print -u2 -- "update: reclaiming unreachable build paths while preserving generations"
-      sudo nix-store --gc
-    fi
-    return "$build_status"
-  }
-
-  candidate_path=$(readlink -f -- "$candidate") || return
-  root_free=$(_smart_update_free_bytes /)
-  btrfs_min=$(_smart_update_btrfs_min_bytes)
-  [[ "$btrfs_min" == <-> ]] || btrfs_min="$root_free"
-  boot_free=$(_smart_update_free_bytes /boot)
-  if (( root_free < gc_trigger
-        || btrfs_min < btrfs_activation_floor
-        || boot_free < boot_floor )); then
-    print -u2 -- "update: candidate built, but activation safety margins are not met"
-    print -u2 -- "  df free: $(_smart_update_format_bytes "$root_free")"
-    print -u2 -- "  conservative Btrfs free: $(_smart_update_format_bytes "$btrfs_min")"
-    print -u2 -- "  /boot free: $(_smart_update_format_bytes "$boot_free")"
-    command rm -f -- "$candidate"
-    sudo nix-store --gc
-    return 75
-  fi
-
-  print
-  if command -v nvd >/dev/null; then
-    print -r -- "System closure diff"
-    nvd diff /run/current-system "$candidate_path" || true
-  fi
-  printf '\nCandidate: %s\n' "$candidate_path"
-  printf 'Free after build: %s\n' "$(_smart_update_format_bytes "$root_free")"
-
-  activation_action=switch
-  loaded_nvidia_version=""
-  candidate_nvidia_version=""
-  if [[ -r /sys/module/nvidia/version ]] && command -v modinfo >/dev/null; then
-    IFS= read -r loaded_nvidia_version < /sys/module/nvidia/version
-    candidate_nvidia_module=$(find -L \
-      "$candidate_path/kernel-modules/lib/modules" \
-      -type f \( -name 'nvidia.ko' -o -name 'nvidia.ko.xz' -o -name 'nvidia.ko.zst' \) \
-      -print -quit 2>/dev/null)
-    if [[ -n "$candidate_nvidia_module" ]]; then
-      candidate_nvidia_version=$(modinfo -F version "$candidate_nvidia_module" 2>/dev/null)
-    fi
-  fi
-
-  # NVIDIA userspace cannot talk to a different loaded kernel-module version.
-  # Install the new closure as the boot default without disrupting the working
-  # daemon; the matching module is loaded by the next boot.
-  if [[ -n "$loaded_nvidia_version" && -n "$candidate_nvidia_version" && \
-    "$loaded_nvidia_version" != "$candidate_nvidia_version" ]]; then
-    activation_action=boot
-    print
-    print -r -- "NVIDIA driver changed: $loaded_nvidia_version -> $candidate_nvidia_version"
-    print -r -- "The candidate will be installed for next boot instead of live-switched."
-  fi
-
-  if (( ! assume_yes )); then
-    if [[ ! -t 0 || ! -t 1 ]]; then
-      print -u2 -- "update: non-interactive shell; candidate was built but not activated"
-      print -u2 -- "Run update --yes to build and activate."
-      restore_lock=0
-      return 0
-    fi
-    if [[ "$activation_action" == boot ]]; then
-      printf 'Install this exact pre-built system for next boot? [y/N] '
+  if [[ -r "$state_dir/rev" ]]; then
+    rev=$(<"$state_dir/rev")
+    if git -C "$flake" merge-base --is-ancestor "$rev" HEAD 2>/dev/null; then
+      print -r -- "  Prefetched: ${rev[1,7]}, already in $flake"
+    elif ahead=$(git -C "$flake" rev-list --count "HEAD..$rev" 2>/dev/null); then
+      print -r -- "  Prefetched: ${rev[1,7]}, $ahead commit(s) ahead of $flake; run os upgrade"
     else
-      printf 'Activate this exact pre-built system now? [y/N] '
+      print -r -- "  Prefetched: ${rev[1,7]}, not in $flake yet; run os upgrade"
     fi
-    IFS= read -r answer
-    if [[ "$answer" != [yY] ]]; then
-      print -r -- "Not activated. Candidate retained at $candidate"
-      restore_lock=0
-      return 0
-    fi
+  else
+    print -r -- "  Prefetched: nothing yet"
   fi
 
-  # From this point onward the lock file describes the closure being activated;
-  # do not roll it back even if activation itself reports an error.
-  restore_lock=0
-  if [[ "$activation_action" == boot ]]; then
-    print -r -- "Installing the already-built closure for next boot..."
-  else
-    print -r -- "Activating the already-built closure..."
+  if [[ "$active" != (activating|active) ]]; then
+    if [[ -e "$state_dir/pending" ]]; then
+      print -r -- "  Next run:   after the next idle hour, resuming"
+    elif [[ -e "$state_dir/next-check" ]] && next=$(stat -c %Y "$state_dir/next-check") && (( next > now )); then
+      print -r -- "  Next check: in $(_upgrade_duration $(( next - now ))), after an idle hour"
+    else
+      print -r -- "  Next check: after the next idle hour"
+    fi
   fi
-  if ! sudo nixos-rebuild "$activation_action" --no-reexec --store-path "$candidate_path"; then
-    print -u2 -- "update: activation failed; candidate retained at $candidate"
+}
+
+_os_upgrade() {
+  emulate -L zsh
+
+  case "$1" in
+    --status)
+      _upgrade_status
+      return
+      ;;
+    --help|-h)
+      print -r -- "Usage: os upgrade [--status | <app>...]"
+      print -r -- "  Install the newest system from GitHub that CI has built. Your"
+      print -r -- "  configuration changes only once it is installed; Ctrl-C cancels."
+      print -r -- "  <app>...  update only these apps, e.g. os upgrade claude (os apps lists them)"
+      print -r -- "  --status  report what idle-update is doing; changes nothing"
+      return 0
+      ;;
+  esac
+  if ! command -v nixbox >/dev/null; then
+    print -u2 -- "upgrade: nixbox is not installed yet; run rebuild once"
     return 1
   fi
-
-  command rm -f -- "$candidate"
-  root_free=$(_smart_update_free_bytes /)
-  print
-  if [[ "$activation_action" == boot ]]; then
-    print -r -- "Update installed for next boot. Reboot to load NVIDIA $candidate_nvidia_version."
-    print -r -- "Root free: $(_smart_update_format_bytes "$root_free")"
-  else
-    print -r -- "Update complete. Root free: $(_smart_update_format_bytes "$root_free")"
-  fi
-  } always {
-    _smart_update_cleanup $?
-  }
+  case "$1" in
+    "") nixbox system ;;
+    [^-]*) nixbox update "$@" ;;
+    *)
+      print -u2 -- "upgrade: unknown option: $1"
+      print -u2 -- "Try: os upgrade --help"
+      return 2
+      ;;
+  esac
 }

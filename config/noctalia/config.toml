@@ -303,7 +303,7 @@ inactive_opacity = 0.6
 show_dots = true
 show_instance_count = true
 launcher_position = "none"
-pinned = ["org.gnome.Nautilus", "io.missioncenter.MissionCenter", "steam", "com.sandboxed.brave", "com.mitchellh.ghostty", "dev.zed.Zed"]
+pinned = ["vicinae-toggle", "vicinae-semantic-search", "org.gnome.Nautilus", "io.missioncenter.MissionCenter", "steam", "com.sandboxed.brave", "com.mitchellh.ghostty", "dev.zed.Zed"]
 
 [desktop_widgets]
 enabled = false
@@ -331,7 +331,7 @@ type = "notification"
 type = "power_profile"
 
 [plugins]
-enabled = ["noctalia/screen_recorder", "noctalia/bongocat", "harveywuk/airpods", "systemconf/wireview", "tordex/nvtop", "felipeartur/ai-usagebar"]
+enabled = ["noctalia/screen_recorder", "noctalia/bongocat", "harveywuk/airpods", "systemconf/wireview", "tordex/nvtop", "felipeartur/ai-usagebar", "davinci13/containers"]
 auto_update = "none"
 
 [[plugins.source]]
@@ -351,6 +351,10 @@ name = "systemconf"
 kind = "path"
 location = "~/system-conf/config/noctalia-plugins"
 enabled = true
+
+[plugin_settings."davinci13/containers"]
+view_mode = "cards" # the table view prints long names over the next column
+command_prefix = "~/system-conf/config/noctalia/containers-readonly"
 
 [widget.launcher]
 glyph = "rocket"
@@ -454,6 +458,11 @@ warning_color = "error"
 [widget.airpods]
 type = "harveywuk/airpods:airpods"
 hide_when_disconnected = true
+
+[widget.containers]
+type = "davinci13/containers:bar"
+glyph = "brand-docker"
+label_format = "total_only" # "9 / 11" does not fit a vertical bar
 
 [widget.privacy]
 hide_inactive = false

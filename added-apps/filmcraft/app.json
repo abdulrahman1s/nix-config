@@ -1,0 +1,29 @@
+{
+  "name": "FilmCraft",
+  "summary": "Video editor",
+  "category": "Media",
+  "kind": "gui",
+  "command": "filmcraft",
+  "icon": "ai.storyteller.filmcraft",
+  "repo": "storytold/filmcraft",
+  "tag": "v{v}",
+  "asset": "filmcraft-{v}-linux-x86_64.tar.gz",
+  "assets": {
+    "aarch64-linux": "filmcraft-{v}-linux-aarch64.tar.gz"
+  },
+  "pattern": "\\d+(?:\\.\\d+)+",
+  "listTags": false,
+  "presets": [
+    "wayland",
+    "gpu",
+    "audio",
+    "portals"
+  ],
+  "folders": [
+    "Pictures",
+    "Documents",
+    "Downloads"
+  ],
+  "configDir": "filmcraft",
+  "dataDirs": []
+}

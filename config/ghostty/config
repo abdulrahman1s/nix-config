@@ -59,7 +59,15 @@ grapheme-width-method = unicode
 working-directory = inherit
 window-inherit-working-directory = true
 
+# The default value again: the large pages set in system/essential-apps.nix are
+# for Ghostty, not for what runs in it. Leaving the value empty does not unset it.
+env = GLIBC_TUNABLES=glibc.malloc.hugetlb=0
+
 # Long-running commands
 notify-on-command-finish = unfocused
 notify-on-command-finish-action = no-bell,notify
 notify-on-command-finish-after = 10s
+
+# The shell, started before other programs (terminal/ghostty.nix). Not there in
+# the recovery system, which uses the normal one.
+config-file = ?/etc/ghostty/shell

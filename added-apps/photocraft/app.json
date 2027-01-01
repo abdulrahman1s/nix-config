@@ -1,0 +1,28 @@
+{
+  "name": "PhotoCraft",
+  "summary": "Photo editor",
+  "category": "Media",
+  "kind": "gui",
+  "command": "photocraft",
+  "icon": "ai.storyteller.photocraft",
+  "repo": "storytold/photocraft",
+  "tag": "v{v}",
+  "asset": "photocraft-{v}-linux-x86_64.tar.gz",
+  "assets": {
+    "aarch64-linux": "photocraft-{v}-linux-aarch64.tar.gz"
+  },
+  "pattern": "\\d+(?:\\.\\d+)+",
+  "listTags": false,
+  "presets": [
+    "x11",
+    "gpu",
+    "portals"
+  ],
+  "folders": [
+    "Pictures",
+    "Documents",
+    "Downloads"
+  ],
+  "configDir": "photocraft",
+  "dataDirs": []
+}

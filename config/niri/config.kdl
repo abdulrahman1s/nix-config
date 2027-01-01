@@ -2,10 +2,8 @@ prefer-no-csd
 
 spawn-at-startup "sh" "-c" "dbus-update-activation-environment --systemd --all && systemctl --user start noctalia.service vicinae.service"
 spawn-at-startup "sh" "-c" "exec sh \"$HOME/.config/niri/start-wallpaperengine\""
-spawn-at-startup "nautilus" "--gapplication-service"
 spawn-at-startup "waycorner"
 spawn-at-startup "handy" "--start-hidden"
-spawn-at-startup "digup" "--at-login"
 
 workspace "main" {
     open-on-output "DP-2"
@@ -35,6 +33,10 @@ environment {
     XDG_SESSION_TYPE "wayland"
     XDG_CURRENT_DESKTOP "niri"
     QT_QPA_PLATFORMTHEME "gtk3"
+    // Only meant for niri itself (modules/desktop.nix).
+    GLIBC_TUNABLES null
+    __GL_4718a5 null
+    NIRI_NO_OPEN_ANIMATION null
 }
 
 hotkey-overlay {
@@ -49,9 +51,11 @@ screenshot-path "~/Pictures/Screenshots from %Y-%m-%d %H-%M-%S.png"
 
 include "rules.kdl"
 include "binds.kdl"
+include optional=true "game-mode-binds.kdl" // Written by game-mode; must follow binds.kdl.
 include "input.kdl"
 include "layout.kdl"
 include "animations.kdl"
+include optional=true "host.kdl" // Only on the Mac: hosts/macbook/niri.kdl.
 
 overview {
     zoom 0.75

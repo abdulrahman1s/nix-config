@@ -1,7 +1,10 @@
-{ lib, pkgs, config, inputs, username, ... }:
+{ lib, pkgs, config, inputs, isMac, username, ... }:
 let
-  noctaliaPackage = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia;
-  aiUsagebar = pkgs.callPackage ../local-packages/ai-usagebar.nix { };
+  noctaliaPackage = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  aiUsagebar = pkgs.addedApps.ai-usagebar;
+  niriSpawner = pkgs.runCommandCC "niri-spawner" { } ''
+    $CC -O2 -Wall -Wextra -Werror ${./niri-spawner.c} -o $out
+  '';
 in
 {
   services.xserver.xkb = {
@@ -9,8 +12,9 @@ in
     variant = "";
   };
 
+  # Page Up, Page Down and End are in the way on the PC's keyboard only.
   services.keyd = {
-    enable = true;
+    enable = !isMac;
     keyboards.default.settings.main = {
       end = "noop";
       leftcontrol = "leftcontrol";
@@ -22,13 +26,13 @@ in
     };
   };
 
-  services.udev.extraRules = ''
+  services.udev.extraRules = lib.mkIf (!isMac) ''
     # The RGB monitor has the input supplementary group; desktop apps do not.
     KERNEL=="event*", SUBSYSTEM=="input", ATTRS{name}=="keyd virtual keyboard", GROUP="input", MODE="0660", SYMLINK+="input/by-id/keyd-virtual-keyboard-%k"
   '';
 
   services.xserver.enable = true;
-  services.displayManager.ly.enable = true;
+  services.displayManager.ly.enable = !isMac; # the Mac has GDM
 
   console = {
     font = "ter-v32n";
@@ -38,6 +42,23 @@ in
   # ── Niri (scrollable tiling Wayland compositor) ──────────
   programs.niri = {
     enable = true;
+    package = pkgs.niri.overrideAttrs (old: {
+      # NIRI_NO_OPEN_ANIMATION below; niri has no rule for a single app.
+      patches = (old.patches or [ ]) ++ [
+        ./niri-no-open-animation.patch
+        # Every key that starts a program took 100 ms longer in a niri that had
+        # grown to 730 MB, as niri copied itself twice to start it.
+        ./niri-fast-spawn.patch
+        # For Ctrl+Alt+Delete (modules/task-window.nix): `spawn "socket:NAME"` sends a
+        # message to a running program instead of starting one. Applies after the
+        # patch above.
+        inputs.task-window.lib.niriPatch
+      ];
+      env = (old.env or { }) // { NIRI_SPAWNER = "${niriSpawner}"; };
+      # niri's tests compile all of it a second time. Turn them on again to check
+      # the patches after a niri update that changes the code around them.
+      doCheck = false;
+    });
   };
 
   # niri reads ~/.config/niri/config.kdl at startup — a symlink into this repo
@@ -50,6 +71,23 @@ in
   systemd.user.services.niri = {
     after = [ "nixos-activation.service" ];
     wants = [ "nixos-activation.service" ];
+    # NVIDIA's driver times the GPU's work by default and keeps 16 bytes for every
+    # fence ever made, in one list that made niri 1.6 GB in a day. This turns the
+    # timing off. Only nvidia-powerd is known to use it, which does not run here.
+    # The variable is undocumented; tested on 620.73.04, where a million fences
+    # grew a program by 15 MB without it and by nothing with it.
+    #
+    # When to remove it, here and in config/niri/config.kdl: NVIDIA announced a
+    # fix on 2026-12-30 for a later driver, as bug 5556719:
+    # https://forums.developer.nvidia.com/t/371770
+    environment.__GL_4718a5 = lib.mkIf (!isMac) "0";
+    # Large memory pages. To start a program, niri forks, which copies its page
+    # tables: with 1.6 GB that took 130 ms, with large pages 15 ms.
+    # config/niri/config.kdl keeps this from the programs it starts.
+    environment.GLIBC_TUNABLES = "glibc.malloc.hugetlb=1";
+    # App IDs, separated by spaces. Terminals and the file manager should be
+    # there at once.
+    environment.NIRI_NO_OPEN_ANIMATION = "com.mitchellh.ghostty org.gnome.Nautilus";
   };
 
   systemd.user.services.noctalia = {
@@ -75,12 +113,61 @@ in
       ExecStart = "${noctaliaPackage}/bin/noctalia";
       Restart = "on-failure";
       RestartSec = 2;
+      # A healthy shell exits in milliseconds. A hung one ignores SIGTERM, so
+      # don't leave the desktop without a shell for the default 90s.
+      TimeoutStopSec = 10;
+    };
+  };
+
+  # Noctalia exits when it loses the session bus. On 2026-12-07 its
+  # replacement lost the bus during startup and hung while shutting down.
+  # The process never exited, so systemd kept it "active" and Restart= never
+  # fired. Its IPC socket had already gone, which is what this checks.
+  systemd.user.services.noctalia-watchdog = {
+    description = "Restart Noctalia when it stops answering IPC";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = pkgs.writeShellScript "noctalia-watchdog" ''
+        systemctl=${pkgs.systemd}/bin/systemctl
+
+        $systemctl --user --quiet is-active noctalia.service || exit 0
+        pid=$($systemctl --user show -P MainPID noctalia.service)
+        # The IPC socket is named after the shell's own Wayland display; probe
+        # that one so a stale manager environment can't fake a dead shell.
+        display=$(${pkgs.coreutils}/bin/tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
+          | ${pkgs.gnused}/bin/sed -n 's/^WAYLAND_DISPLAY=//p')
+        [ -n "$display" ] || exit 0
+        probe() {
+          WAYLAND_DISPLAY=$display ${pkgs.coreutils}/bin/timeout 5 \
+            ${noctaliaPackage}/bin/noctalia msg color-scheme-get >/dev/null 2>&1
+        }
+        probe && exit 0
+
+        # Two misses 15s apart from the same process: a fresh instance
+        # creates its socket within a second of starting.
+        ${pkgs.coreutils}/bin/sleep 15
+        $systemctl --user --quiet is-active noctalia.service || exit 0
+        [ "$($systemctl --user show -P MainPID noctalia.service)" = "$pid" ] || exit 0
+        probe && exit 0
+
+        echo "noctalia (pid $pid) is active but not answering IPC; restarting"
+        exec $systemctl --user restart noctalia.service
+      '';
+    };
+  };
+
+  systemd.user.timers.noctalia-watchdog = {
+    description = "Check that Noctalia is responsive";
+    wantedBy = [ "niri.service" ];
+    partOf = [ "niri.service" ];
+    timerConfig = {
+      OnActiveSec = "60s";
+      OnUnitActiveSec = "30s";
     };
   };
 
   # Desktop apps
   users.users.${username}.packages = with pkgs; [
-    aiUsagebar
     gnome-calculator
     gnome-disk-utility
     gnome-logs
@@ -91,7 +178,6 @@ in
     gnome-text-editor
     nautilus
 
-    linux-wallpaperengine
     nwg-look # GTK settings
 
     imagemagick
@@ -103,13 +189,14 @@ in
     zbar # Barcode scanner
     grim
     jq
-    nvtopPackages.nvidia
+    nvtop
     slurp
     wl-screenrec
 
     xdg-desktop-portal
     vicinae # Launcher
-  ];
+    ddcutil # External monitor brightness (DDC/CI)
+  ] ++ lib.optional (!isMac) linux-wallpaperengine; # x86 only
 
   # Noctalia's user service searches ~/.local/bin before the system profiles.
   hjem.users.${username}.files.".local/bin/ai-usagebar".source =
@@ -119,7 +206,17 @@ in
   services.udisks2.enable = true;
   services.gvfs.enable = true;
 
-  programs.gpu-screen-recorder.enable = true;
+  programs.gpu-screen-recorder.enable = !isMac; # needs a video encoder Linux cannot use there
+
+  # The accessibility bus. Apps publish their widget tree on it, which the
+  # `a11y` tool (computer-use agent skill) reads to press buttons and fill
+  # fields without a pointer.
+  services.gnome.at-spi2-core.enable = true;
+
+  # External monitor brightness, contrast and input over DDC/CI. ddcutil talks
+  # to the monitors through /dev/i2c-*, which the i2c group may open
+  # (membership is in packages.nix).
+  hardware.i2c.enable = true;
 
   # ── Noctalia (panel/shell for niri) ──────────────────────
   environment.systemPackages = [

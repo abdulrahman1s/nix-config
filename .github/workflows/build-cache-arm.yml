@@ -1,0 +1,40 @@
+name: Refresh NixOS cache (ARM)
+
+run-name: >-
+  Nix cache (ARM) · ${{ github.event_name == 'workflow_run' && 'after x86' || 'started by hand' }}
+
+# A file of its own, so that a computer's Nixbox sees only its own system.
+on:
+  # The nightly update calls build-cache.yml inside its own run, so that run
+  # has to be named too.
+  workflow_run:
+    workflows: [Refresh NixOS cache, Update flake inputs]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      retry_failed:
+        description: Try packages again that failed before and have not changed
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nixos-cache-arm
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Also after a failure; a cancelled run was stopped on purpose or replaced.
+    if: github.event.workflow_run.conclusion != 'cancelled'
+    uses: ./.github/workflows/build-cache-system.yml
+    with:
+      configuration: macbook
+      runner: ubuntu-24.04-arm
+      retry_failed: ${{ inputs.retry_failed || false }}
+    secrets:
+      NIX_CACHE_SIGNING_KEY: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+      NIX_CACHE_READ_TOKEN: ${{ secrets.NIX_CACHE_READ_TOKEN }}
+      NIX_CACHE_WRITE_TOKEN: ${{ secrets.NIX_CACHE_WRITE_TOKEN }}

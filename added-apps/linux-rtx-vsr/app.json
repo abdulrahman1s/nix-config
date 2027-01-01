@@ -1,0 +1,18 @@
+{
+  "name": "Linux RTX VSR",
+  "summary": "Sharper video in Brave",
+  "category": "Media",
+  "kind": "cli",
+  "command": "linux-rtx-vsr",
+  "icon": "",
+  "type": "source",
+  "repo": "abdulrahman1s/linux-rtx-vsr",
+  "follow": "commits",
+  "presets": [],
+  "folders": [],
+  "configDir": "linux-rtx-vsr",
+  "dataDirs": [
+    ".local/state/linux-rtx-vsr",
+    ".local/share/linux-rtx-vsr"
+  ]
+}

@@ -1,0 +1,20 @@
+[package]
+name = "niri-launch-or-focus"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "deny" # one exception, `go_first`
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

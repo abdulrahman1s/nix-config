@@ -1,0 +1,20 @@
+{
+  "name": "Happier",
+  "summary": "Agent sessions on the phone",
+  "category": "AI",
+  "kind": "cli",
+  "command": "happier",
+  "icon": "",
+  "repo": "happier-dev/happier",
+  "tag": "cli-v{v}",
+  "asset": "happier-v{v}-linux-x64.tar.gz",
+  "assets": {
+    "aarch64-linux": "happier-v{v}-linux-arm64.tar.gz"
+  },
+  "pattern": "\\d+(?:\\.\\d+)+",
+  "listTags": true,
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

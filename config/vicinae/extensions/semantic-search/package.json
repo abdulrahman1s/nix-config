@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/heads/main/extra/schemas/extension.json",
+  "name": "semantic-search",
+  "title": "Semantic File Search",
+  "description": "Find documents, PDFs, code, pictures, recordings and videos by what is in them, entirely on this computer",
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "author": "local",
+  "contributors": [],
+  "pastContributors": [],
+  "icon": "extension_icon.png",
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Files by Meaning",
+      "subtitle": "Semantic File Search",
+      "description": "Search documents, PDFs, pictures, recordings and videos by meaning and exact words; start with code: to search source code",
+      "mode": "view"
+    },
+    {
+      "name": "index",
+      "title": "Semantic Search Index",
+      "subtitle": "Semantic File Search",
+      "description": "Indexing progress, what is indexed, and files that could not be read",
+      "mode": "view"
+    }
+  ],
+  "preferences": [],
+  "scripts": {
+    "build": "vici build",
+    "dev": "vici develop"
+  },
+  "dependencies": {
+    "@vicinae/api": "0.29.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.9.2",
+    "typescript": "5.9.2"
+  }
+}

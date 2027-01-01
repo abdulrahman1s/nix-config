@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "semsearch"
+version = "0.1.0"
+description = "Local multimodal semantic file search on EmbeddingGemma 2 (llama.cpp)"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pillow", "striprtf"]
+
+[project.optional-dependencies]
+heif = ["pillow-heif"]
+
+[project.scripts]
+semsearch = "semsearch.__main__:run"
+
+[tool.setuptools]
+packages = ["semsearch"]

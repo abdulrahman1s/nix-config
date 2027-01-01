@@ -1,0 +1,20 @@
+{
+  "name": "AI Usage",
+  "summary": "AI plan usage in the bar",
+  "category": "AI",
+  "kind": "cli",
+  "command": "ai-usagebar",
+  "icon": "",
+  "repo": "akitaonrails/ai-usagebar",
+  "tag": "v{v}",
+  "asset": "ai-usagebar-linux-x86_64.tar.gz",
+  "assets": {
+    "aarch64-linux": "ai-usagebar-linux-aarch64.tar.gz"
+  },
+  "pattern": "\\d+(?:\\.\\d+)+",
+  "listTags": false,
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

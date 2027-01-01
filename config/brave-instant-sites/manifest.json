@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Instant sites",
+  "version": "1.0.0",
+  "description": "Opens YouTube and YouTube Music faster. Everything it keeps stays in this browser.",
+  "permissions": ["browsingData", "declarativeNetRequest", "storage", "webNavigation"],
+  "host_permissions": ["https://youtube.com/*", "https://www.youtube.com/*", "https://music.youtube.com/*"],
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_title": "Instant sites",
+    "default_popup": "popup.html",
+    "default_icon": "icon-32.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*", "https://music.youtube.com/*"],
+      "js": ["youtube-picture.js", "youtube-store.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*", "https://music.youtube.com/*"],
+      "js": ["youtube-page.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

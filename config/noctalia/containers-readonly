@@ -1,0 +1,33 @@
+#!/bin/sh
+# Command prefix of the Containers plugin, which runs every lookup through it.
+# Docker lookups read the list from services/docker-list.nix, because the
+# desktop user has no access to Docker's socket; the others run unchanged.
+list=/run/docker-list/containers.jsonl
+
+[ "$1" = docker ] || exec "$@"
+shift
+
+if [ "$1" != ps ]; then
+  echo "containers-readonly: only 'docker ps' is available" >&2
+  exit 1
+fi
+
+all=false
+for arg in "$@"; do
+  case $arg in
+    -a) all=true ;;
+    # Feeds the plugin's `docker inspect` probe, which the list cannot answer.
+    -q) exit 0 ;;
+  esac
+done
+
+if [ ! -r "$list" ]; then
+  echo "containers-readonly: $list is missing; is docker-list.service running?" >&2
+  exit 1
+fi
+
+if $all; then
+  exec cat "$list"
+fi
+# Like `docker ps`, hide stopped containers. awk succeeds on an empty list.
+exec awk '!/"State":"(created|exited|dead)"/' "$list"

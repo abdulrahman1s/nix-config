@@ -1,7 +1,7 @@
 { lib, pkgs, username, ... }:
 
 let
-  rea = pkgs.callPackage ../local-packages/rea.nix { };
+  inherit (pkgs.addedApps) rea-agents chrome-devtools-mcp modern-web-guidance;
   repositories = {
     vercel-skills = pkgs.fetchFromGitHub {
       owner = "vercel-labs";
@@ -39,11 +39,12 @@ let
       rev = "063bee94c3f4df8453406c830b0a7df0f2860278";
       hash = "sha256-tTSJf53OQltUfxTH4hdqcnw5ywCjCZP8/JqQ593cyB8=";
     };
-    browser-use = pkgs.fetchFromGitHub {
-      owner = "browser-use";
-      repo = "browser-use";
-      rev = "4cbe921673b48a488f5415d9159249afd12a625b";
-      hash = "sha256-rkLZ0SsvHvjegCUaCZMxOFUONVd159oRuyQ7zJtFuIQ=";
+    # The user's own, with releases: https://github.com/abdulrahman1s/gh-repo-skill
+    gh-repo-skill = pkgs.fetchFromGitHub {
+      owner = "abdulrahman1s";
+      repo = "gh-repo-skill";
+      rev = "d0f3ed639345102d79cb55170e6ea11a8a401169"; # after v0.1.1
+      hash = "sha256-bh4HGGRkfZMvOdVSMOx5jF43R0/r2QE8uBHR+IS812A=";
     };
   };
 
@@ -55,10 +56,12 @@ let
     frontend-design = "${repositories.anthropics}/skills/frontend-design";
     vercel-react-best-practices = "${repositories.vercel-agent-skills}/skills/react-best-practices";
     web-design-guidelines = "${repositories.vercel-agent-skills}/skills/web-design-guidelines";
-    browser-use = "${repositories.browser-use}/skills/browser-use";
-    reverse-engineer-anything = "${rea}/lib/rea-agents/skills/reverse-engineer-anything";
-    misterdownloadmanager = ../.agents/skills/misterdownloadmanager;
+    gh-repo = "${repositories.gh-repo-skill}/skills/gh-repo";
+    chrome-devtools = "${chrome-devtools-mcp}/lib/node_modules/chrome-devtools-mcp/skills/chrome-devtools";
+    reverse-engineer-anything = "${rea-agents}/lib/rea-agents/skills/reverse-engineer-anything";
+    modern-web-guidance = "${modern-web-guidance}/lib/node_modules/modern-web-guidance/skills/modern-web-guidance";
     computer-use = ../.agents/skills/computer-use;
+    router-info = ../.agents/skills/router-info;
   };
 
   agentFiles = builtins.listToAttrs (lib.concatMap
@@ -74,12 +77,36 @@ let
       [ ".agents" ".claude" ])
     (builtins.attrNames skills));
   rtkSkill = "/home/${username}/system-conf/.agents/skills/rtk/SKILL.md";
+
+  # Headers for the router-info MCP server (Router Info on the home router).
+  # Claude Code runs it per connection (`headersHelper`), so the agent token
+  # stays in the agenix secret instead of ~/.claude.json.
+  routerInfoToken = ../secrets/router-info-agent-token.age;
+  routerInfoTokenPath = "/run/agenix/router-info-agent-token";
+  routerInfoHeaders = pkgs.writeShellScript "router-info-mcp-headers" ''
+    token=$(${pkgs.coreutils}/bin/cat ${routerInfoTokenPath} 2>/dev/null) || {
+      echo "router-info: no agent token in ${routerInfoTokenPath}; see the router-info skill" >&2
+      exit 1
+    }
+    printf '{"Authorization":"Bearer %s"}\n' "$token"
+  '';
 in
 {
+  # A Router Info agent token (dashboard → Ask anything → settings → AI agents),
+  # once `just secret add router-info-agent-token` has stored one.
+  age.secrets = lib.optionalAttrs (builtins.pathExists routerInfoToken) {
+    router-info-agent-token = {
+      file = routerInfoToken;
+      owner = username;
+      mode = "0400";
+    };
+  };
+
   hjem.users.${username}.files = agentFiles // {
     ".codex/skills/reverse-engineer-anything".source = skills.reverse-engineer-anything;
-    ".codex/skills/misterdownloadmanager".source = skills.misterdownloadmanager;
     ".codex/skills/computer-use".source = skills.computer-use;
+    ".codex/skills/router-info".source = skills.router-info;
+    ".local/bin/router-info-mcp-headers".source = routerInfoHeaders;
     ".agents/skills/rtk/SKILL.md".source = rtkSkill;
     ".claude/skills/rtk/SKILL.md".source = rtkSkill;
   };

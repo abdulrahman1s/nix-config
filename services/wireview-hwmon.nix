@@ -1,7 +1,9 @@
-{ config, username, ... }:
+{ config, pkgs, username, ... }:
 
 let
-  wireviewHwmon = config.boot.kernelPackages.callPackage ../local-packages/wireview-hwmon.nix { };
+  wireviewHwmon = pkgs.addedApps.wireview-hwmon.override {
+    inherit (config.boot.kernelPackages) stdenv kernel kernelModuleMakeFlags;
+  };
 in
 {
   boot.extraModulePackages = [ wireviewHwmon ];

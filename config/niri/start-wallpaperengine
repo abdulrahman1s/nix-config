@@ -5,6 +5,21 @@ wallpaper="$HOME/.local/share/Steam/steamapps/workshop/content/431960/3329533084
 engine_pid=""
 outputs=""
 
+# While the CPU is busy the wallpaper is frozen on its last frame, so that
+# neither it nor niri spends time on animating it.
+pause_percent=70  # of all CPU threads, over one tick
+resume_percent=50
+tick_seconds=2
+calm_ticks=3      # below resume_percent before it moves again
+settle_ticks=5    # a new engine must draw before it may be frozen
+check_ticks=5     # between looks at the monitors
+paused=""
+calm=0
+age=0
+last_total=0
+last_idle=0
+busy=0
+
 active_outputs() {
   json="$(niri msg --json outputs 2>/dev/null)" || return 1
   parsed="$(
@@ -28,6 +43,7 @@ wallpaper_outputs() {
 stop_wallpaperengine() {
   [ -n "$engine_pid" ] || return 0
   kill "$engine_pid" 2>/dev/null || true
+  kill -CONT "$engine_pid" 2>/dev/null || true # a frozen process cannot exit
   wait "$engine_pid" 2>/dev/null || true
   engine_pid=""
 }
@@ -55,6 +71,42 @@ EOF
 
   linux-wallpaperengine "$@" &
   engine_pid="$!"
+  paused=""
+  age=0
+}
+
+# Sets busy to the CPU use since the last call.
+measure_cpu() {
+  read -r _ user nice system idle iowait irq softirq steal _ < /proc/stat
+  idle=$((idle + iowait))
+  total=$((user + nice + system + idle + irq + softirq + steal))
+  if [ "$total" -gt "$last_total" ]; then
+    busy=$((100 - 100 * (idle - last_idle) / (total - last_total)))
+  fi
+  last_total="$total"
+  last_idle="$idle"
+}
+
+pause_or_resume() {
+  measure_cpu
+  [ -n "$engine_pid" ] || return 0
+  age=$((age + 1))
+
+  if [ -z "$paused" ]; then
+    if [ "$busy" -ge "$pause_percent" ] && [ "$age" -gt "$settle_ticks" ]; then
+      kill -STOP "$engine_pid" 2>/dev/null || return 0
+      paused=1
+      calm=0
+    fi
+  elif [ "$busy" -ge "$resume_percent" ]; then
+    calm=0
+  else
+    calm=$((calm + 1))
+    if [ "$calm" -ge "$calm_ticks" ]; then
+      kill -CONT "$engine_pid" 2>/dev/null || true
+      paused=""
+    fi
+  fi
 }
 
 restart_wallpaperengine() {
@@ -69,6 +121,7 @@ cleanup() {
 trap 'cleanup; exit 0' INT TERM
 trap cleanup EXIT
 
+measure_cpu # the first call only sets the baseline
 while :; do
   if next_outputs="$(active_outputs)"; then
     if [ -n "$next_outputs" ]; then
@@ -84,5 +137,10 @@ while :; do
       stop_wallpaperengine
     fi
   fi
-  sleep 10
+  tick=0
+  while [ "$tick" -lt "$check_ticks" ]; do
+    sleep "$tick_seconds"
+    pause_or_resume
+    tick=$((tick + 1))
+  done
 done

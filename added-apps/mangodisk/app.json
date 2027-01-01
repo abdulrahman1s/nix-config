@@ -1,0 +1,23 @@
+{
+  "name": "MangoDisk",
+  "summary": "Disk space analyser",
+  "category": "System",
+  "kind": "gui",
+  "sandbox": false,
+  "command": "MangoDisk",
+  "icon": "MangoDisk",
+  "repo": "harry0703/MangoDisk",
+  "tag": "v{v}",
+  "asset": "MangoDisk-{v}-linux-x64.deb",
+  "assets": {
+    "aarch64-linux": "MangoDisk-{v}-linux-arm64.deb"
+  },
+  "pattern": "\\d+(?:\\.\\d+)+",
+  "listTags": false,
+  "presets": [],
+  "folders": [],
+  "configDir": "app.mangodisk.desktop",
+  "dataDirs": [
+    ".local/share/app.mangodisk.desktop"
+  ]
+}

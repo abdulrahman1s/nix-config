@@ -1,0 +1,21 @@
+{
+  "name": "UMU Launcher",
+  "summary": "Runs Windows programs with Proton",
+  "category": "Games",
+  "kind": "gui",
+  "command": "umu-run",
+  "icon": "",
+  "type": "nixpkgs",
+  "presets": [
+    "wayland",
+    "x11",
+    "gpu",
+    "audio",
+    "controller",
+    "accounts",
+    "network"
+  ],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -1,0 +1,16 @@
+{
+  "name": "NVIDIA Video Effects",
+  "summary": "Library behind Linux RTX VSR",
+  "category": "Media",
+  "kind": "cli",
+  "install": false,
+  "command": "",
+  "icon": "",
+  "type": "page",
+  "page": "https://pypi.nvidia.com/nvidia-vfx/",
+  "asset": "nvidia_vfx-{v}-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Rust Analyzer MCP",
+  "summary": "Rust code analysis for agents",
+  "category": "AI",
+  "kind": "cli",
+  "command": "rust-analyzer-mcp",
+  "icon": "",
+  "type": "source",
+  "repo": "zeenix/rust-analyzer-mcp",
+  "tag": "v{v}",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -12,7 +12,6 @@ in
   services.pipewire = {
     enable = true;
     pulse.enable = true;
-    jack.enable = true;
     alsa = {
       enable = true;
       support32Bit = true;
@@ -55,5 +54,6 @@ in
   users.users.${username}.packages = with pkgs; [
     pavucontrol
     alsa-scarlett-gui
+    pipewire.jack # pw-jack <app> runs a JACK app on PipeWire
   ];
 }

@@ -1,0 +1,20 @@
+{
+  "name": "Codex",
+  "summary": "OpenAI's coding agent for the terminal",
+  "category": "AI",
+  "kind": "cli",
+  "command": "codex",
+  "icon": "",
+  "repo": "openai/codex",
+  "tag": "rust-v{v}",
+  "asset": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+  "assets": {
+    "aarch64-linux": "codex-package-aarch64-unknown-linux-musl.tar.gz"
+  },
+  "pattern": "\\d+(?:\\.\\d+)+",
+  "listTags": false,
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

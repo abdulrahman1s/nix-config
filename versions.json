@@ -1,0 +1,137 @@
+{
+  "ai-usagebar": {
+    "version": "1.41.0",
+    "hash": "sha256-eg63zcl2DSiuzKveE/o4VNNtb7ofd6rmtnl67fkJyrI=",
+    "hashes": {
+      "aarch64-linux": "sha256-SKalksNEckrYH41QvF/EqIGF83AYnl1NUGizKfDLFMY="
+    }
+  },
+  "brave-origin": {
+    "version": "1.101.68",
+    "hash": "sha256-qlt/Qy4VhN+QamFhoxRrMHM3zRCNCjZOHBr6KtAMhs8=",
+    "hashes": {
+      "aarch64-linux": "sha256-Wd0l9Hqg6wAF3XsOTR2R3YmP+LO9N+I6+LqiprZereA="
+    }
+  },
+  "chrome-devtools-mcp": {
+    "version": "1.17.0",
+    "hash": "sha512-ak40ip3Q5hp9U45Dta4nKM1rmG1PhKO66JoQvR1jCdfqK8m/HWPxEhXC9LZT4VVenAUkNjkfnYCjrisX53rHPg=="
+  },
+  "claude-code": {
+    "version": "2.1.357",
+    "sha256": "c81b613497998c45b2e87dfb0416a35aefbe0656a7401a05b98d4b108032d2df",
+    "hashes": {
+      "aarch64-linux": "sha256-X3eZhwXLHeCQl3+nTfvmhFH/Ht2ZGJ+IzzxpBt4cxvA="
+    }
+  },
+  "codex": {
+    "version": "0.169.0",
+    "hash": "sha256-O47QkRScxjpZBGufCUvPohzbTdoV7eRBzjabzuSnG6A=",
+    "hashes": {
+      "aarch64-linux": "sha256-yNC0qyqXxZW3CxBBLTbQ1UZNzvHh0yRrBz1IAXzfWk8="
+    }
+  },
+  "filmcraft": {
+    "version": "0.20.1",
+    "hash": "sha256-Pk/qPLjUc+aPGJoKh5K6RhYPq1B62rOriSAHP9QfJPo=",
+    "hashes": {
+      "aarch64-linux": "sha256-zc49gyYgx89xUOZgn9mK2XAufUxX+CeqtWLofYFuoT8="
+    }
+  },
+  "godot-mcp": {
+    "version": "0-unstable-2026-04-16.2336",
+    "rev": "1209744fad78f3998f98c7394fd0f6ef50da5281",
+    "hash": "sha256-WeGckXIW2DPZ1V3FWU0b4WS2VDPJdyo/+trdoHgj1Pg="
+  },
+  "happier": {
+    "version": "0.2.28",
+    "hash": "sha256-KEYNBAvNd4GIcB3InCC9aHaZ6xNjdB877BWjoNuNXFI=",
+    "hashes": {
+      "aarch64-linux": "sha256-gaj53GTllTjwxHCg9VvjsvBV7gCc5hq+OcKyPZ1qGIM="
+    }
+  },
+  "intellipawn": {
+    "version": "0.2.2",
+    "hash": "sha256-qc1qABk5K/nuo0pyDT6BIT8IcKK2z1fm8TTrx/0f9uw="
+  },
+  "labwc-themes": {
+    "version": "0-unstable-2026-11-08.1826",
+    "rev": "6a2e3634eef03e7f124359ad28ed5da2d931f96d",
+    "hash": "sha256-5kCYm3qo7TQif/9aTViDozX/AO+kfoiipTJfPIBcu3g="
+  },
+  "librepods-noctalia": {
+    "version": "0-unstable-2026-08-26.1425",
+    "rev": "4ed49df0b301ac3e6fba9c81dfbbb6726cc52201",
+    "hash": "sha256-Ygoqz5lnGMwZkys+Q4c4pyAUI0llvpGZ/ij5E91CkAg="
+  },
+  "linux-rtx-vsr": {
+    "version": "0-unstable-2026-11-10.0211",
+    "rev": "86aae5c0b9d59041c15e01688632926dd7f4e005",
+    "hash": "sha256-qKYdfgkr8DaTiXqSonc5KOu4dq/cjhO5WgmhOzz0pYk="
+  },
+  "mangodisk": {
+    "version": "2.0.0",
+    "hash": "sha256-P3lVhQllyxrZ78BygYPMPHUESfrT3Am/meMhzluQJY4=",
+    "hashes": {
+      "aarch64-linux": "sha256-ulb3auJVYjVMUwP6+Y60UHqGSHpfTJVz7c+TACI+BOI="
+    }
+  },
+  "modern-glass": {
+    "version": "0-unstable-2026-10-14.1854",
+    "rev": "2963b9e11cca98a726b1b2912f52d157a709d759",
+    "hash": "sha256-H2YYe6mvflPkTnonyZJ/eB6+geBkyv/7eiRMH8JfBFk="
+  },
+  "modern-web-guidance": {
+    "version": "1.0.2",
+    "hash": "sha256-jDRt8XjJYoSmUWkg4YL3B4nUZB8PuKyyITZCWVNsUA0="
+  },
+  "nvidia-vfx": {
+    "version": "0.2.0.0",
+    "hash": "sha256-AlKGant5im+SyFQ0Q9iPcW6MW7xqfd13onVHKNran6g="
+  },
+  "photocraft": {
+    "version": "0.24.6",
+    "hash": "sha256-tP4llN8UgaPCQ0js+qsmEehZT3Vzc7cJdfWAJjWieFk=",
+    "hashes": {
+      "aarch64-linux": "sha256-MpCZze4gqLt5ONgOgM8dGcC3C+G6NZ1lOq61mLrUTn8="
+    }
+  },
+  "rea-agents": {
+    "version": "6.9.0",
+    "hash": "sha512-KqDn1UR5BMqHoQ3MGAnPuWiSKwgdFaz1L/uUNgrKt+1W8kPtgYP8AWEOXIF1lDIOBVyPuYIIst2iamo1Wf3r8g=="
+  },
+  "rust-analyzer-mcp": {
+    "version": "0.4.0",
+    "hash": "sha256-W9LFTQ4KxUHDFuENRhDsv+jUjzgHdCEn7xXWzVKF6y0="
+  },
+  "sklauncher": {
+    "version": "4.0.59",
+    "hash": "sha256-TZYkDTC9YIZprZBss7sm6hOrv0vb25OtQelws3vMhgQ="
+  },
+  "slim": {
+    "version": "0.9.3",
+    "hash": "sha256-zJoM8z9riTZ4XLYYySViRulc7iP1jwo2N6rXwwfemSo="
+  },
+  "stremio": {
+    "version": "0.1.21",
+    "hash": "sha256-fVXdr8RtaDtWxyCFWj+MjLfKwdzoFzFL+r4JiuWGjGc=",
+    "hashes": {
+      "aarch64-linux": "sha256-fVXdr8RtaDtWxyCFWj+MjLfKwdzoFzFL+r4JiuWGjGc="
+    }
+  },
+  "tp-link-decrypt": {
+    "version": "0-unstable-2026-08-25.0508",
+    "rev": "7c4552632b4f9dc95f67511c5dc2982b008ff3e0",
+    "hash": "sha256-5ZLyginFaYNyoxtK11T6Schc/mdHDcju7AjXB+wHESo="
+  },
+  "wireview-hwmon": {
+    "version": "1.7.1",
+    "hash": "sha256-ivn8fhJrSSCnnhNV1XWA8JqmZkcjuDAAwX5+Ag4Hso0="
+  },
+  "wireview-linux": {
+    "version": "1.3.0.0",
+    "hash": "sha256-mH5wCo81Y6eO07WD0qdjQxgupjHiIvWUq72xWQ9j6c8=",
+    "icon": "sha256-W9zeQ5mvW9V4JK+Nys3QXGQh7duxiZMhDdq4Be8ar/M=",
+    "firmware": "sha256-FDGs0roG3iM38sSaIBXxJEBqPqPfSnjmEkQ2vVg0HPo="
+  }
+}

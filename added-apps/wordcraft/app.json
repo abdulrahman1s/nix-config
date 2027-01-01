@@ -1,0 +1,21 @@
+{
+  "name": "WordCraft",
+  "summary": "Word processor",
+  "category": "Office",
+  "kind": "gui",
+  "command": "wordcraft",
+  "icon": "wordcraft",
+  "type": "nixpkgs",
+  "presets": [
+    "x11",
+    "gpu",
+    "portals"
+  ],
+  "folders": [
+    "Documents",
+    "Downloads",
+    "Pictures"
+  ],
+  "configDir": "wordcraft",
+  "dataDirs": []
+}

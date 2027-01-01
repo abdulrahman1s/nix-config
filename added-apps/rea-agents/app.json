@@ -1,0 +1,15 @@
+{
+  "name": "REA",
+  "summary": "Reverse engineering for agents",
+  "category": "AI",
+  "kind": "cli",
+  "command": "rea",
+  "icon": "",
+  "type": "npm",
+  "repo": "morluto/rea",
+  "tag": "v{v}",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

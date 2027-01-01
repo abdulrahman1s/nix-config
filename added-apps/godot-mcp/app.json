@@ -1,0 +1,16 @@
+{
+  "name": "Godot MCP",
+  "summary": "Godot control for agents",
+  "category": "AI",
+  "kind": "cli",
+  "install": false,
+  "command": "godot-mcp",
+  "icon": "",
+  "type": "source",
+  "repo": "Coding-Solo/godot-mcp",
+  "follow": "commits",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -1,5 +1,5 @@
-# Performance, storage, and general system optimizations.
-{ inputs, lib, pkgs, ... }:
+# Performance, storage, and general system optimizations. The Mac keeps Aurora's kernel.
+{ inputs, isMac, lib, pkgs, ... }:
 
 let
   # ── Sysctl tunables (grouped by subsystem) ───────────────
@@ -43,13 +43,18 @@ let
     "kernel.nmi_watchdog" = 0;
     # Full SysRq (excl. memory dumps) so REISUB can recover a wedged system.
     "kernel.sysrq" = 244;
+    # Programs cannot attach to or read the memory of others of the same user.
+    # Debuggers can still trace what they start; attaching to something that
+    # already runs takes sudo. Not 2: it breaks Wine's ReadProcessMemory, and a
+    # program can get around it with a user namespace for its own children.
+    "kernel.yama.ptrace_scope" = 1;
   };
 
 in
 {
   # Assemble modules with the same nixpkgs that builds the pinned kernel.
   # Newer assemblers require modules.cer, which this kernel does not produce.
-  nixpkgs.overlays = [
+  nixpkgs.overlays = lib.optionals (!isMac) [
     (_final: _prev: {
       aggregateModules =
         inputs.nix-cachyos-kernel.inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.aggregateModules;
@@ -69,7 +74,7 @@ in
   # The pinned CachyOS overlay evaluates against its own nixpkgs source. It is
   # otherwise build-only and manual GC can remove it, forcing every
   # later evaluation to download the same ~40 MiB archive again.
-  system.extraDependencies = [
+  system.extraDependencies = lib.optionals (!isMac) [
     inputs.nix-cachyos-kernel.inputs.nixpkgs.outPath
   ];
 
@@ -78,7 +83,7 @@ in
     # Favor short interactive bursts when CPU-heavy work fills every core.
     # Hardware configuration selects the default CachyOS variant, so this
     # deliberately replaces only that kernel choice.
-    kernelPackages = lib.mkForce pkgs.cachyosKernels.linuxPackages-cachyos-bore-x86_64-v3;
+    kernelPackages = lib.mkIf (!isMac) (lib.mkForce pkgs.cachyosKernels.linuxPackages-cachyos-bore-x86_64-v3);
     kernel.sysctl = memSysctl // netSysctl // fsSysctl // miscSysctl;
     kernelModules = [ "ntsync" ]; # Native NT synchronization for modern Wine/Proton.
     kernelParams = [
@@ -114,6 +119,10 @@ in
       enable = true;
       package = pkgs.ananicy-cpp;
       rulesProvider = pkgs.ananicy-rules-cachyos;
+      # It moves every realtime program (niri, new shells, Android's screen) out of its
+      # control group, and so past the limits and priorities set there: the reserved threads of
+      # essential-apps.nix, Waydroid's sandbox. Only kernels with RT_GROUP_SCHED need that.
+      settings.cgroup_realtime_workaround = lib.mkForce false;
     };
 
     # Early OOM — kills heaviest process before kernel OOM locks the system.

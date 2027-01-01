@@ -1,0 +1,28 @@
+{
+  "name": "SKlauncher",
+  "summary": "Minecraft launcher",
+  "category": "Games",
+  "kind": "gui",
+  "command": "sklauncher",
+  "aliases": [
+    "minecraft"
+  ],
+  "icon": "applications-games",
+  "repo": "sklauncher/binaries",
+  "tag": "v{v}",
+  "asset": "SKlauncher-{v}-x86_64.AppImage",
+  "pattern": "4\\.\\d+\\.\\d+",
+  "listTags": false,
+  "presets": [
+    "wayland",
+    "gpu",
+    "audio",
+    "network",
+    "portals"
+  ],
+  "folders": [],
+  "configDir": "sklauncher",
+  "dataDirs": [
+    ".sklauncher"
+  ]
+}

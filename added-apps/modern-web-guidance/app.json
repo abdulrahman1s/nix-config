@@ -1,0 +1,14 @@
+{
+  "name": "Modern Web Guidance",
+  "summary": "Web platform guides for agents",
+  "category": "AI",
+  "kind": "cli",
+  "command": "modern-web-guidance",
+  "icon": "",
+  "type": "npm",
+  "repo": "GoogleChrome/modern-web-guidance-src",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

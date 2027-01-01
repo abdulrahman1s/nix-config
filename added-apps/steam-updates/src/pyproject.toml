@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "steam-updates"
+version = "0.1.0"
+description = "Choose which Steam games may update; denied games look up to date"
+requires-python = ">=3.11"
+dependencies = ["textual"]
+
+[project.scripts]
+steam-updates = "steam_updates.cli:main"
+
+[tool.setuptools]
+packages = ["steam_updates"]

@@ -1,0 +1,26 @@
+--- a/src/handlers/compositor.rs
++++ b/src/handlers/compositor.rs
+@@ -23,7 +23,7 @@
+ use crate::layout::{ActivateWindow, AddWindowTarget, LayoutElement as _};
+ use crate::niri::{CastTarget, ClientState, LockState, State};
+ use crate::utils::transaction::Transaction;
+-use crate::utils::{is_mapped, send_scale_transform};
++use crate::utils::{is_mapped, send_scale_transform, with_toplevel_role};
+ use crate::window::{InitialConfigureState, Mapped, ResolvedWindowRules, Unmapped};
+ 
+ impl CompositorHandler for State {
+@@ -235,7 +235,13 @@
+                     }
+ 
+                     if let Some(output) = output {
+-                        self.niri.layout.start_open_animation_for_window(&window);
++                        // Not upstream: apps whose windows appear at once.
++                        let toplevel = window.toplevel().expect("no X11 support");
++                        let app_id = with_toplevel_role(toplevel, |role| role.app_id.clone());
++                        let apps = std::env::var("NIRI_NO_OPEN_ANIMATION").unwrap_or_default();
++                        if !apps.split_whitespace().any(|app| Some(app) == app_id.as_deref()) {
++                            self.niri.layout.start_open_animation_for_window(&window);
++                        }
+ 
+                         let new_focus = self.niri.layout.focus().map(|m| &m.window);
+                         if new_focus == Some(&window) {

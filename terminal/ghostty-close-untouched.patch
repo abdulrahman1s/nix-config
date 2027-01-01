@@ -1,0 +1,56 @@
+--- a/src/Surface.zig
++++ b/src/Surface.zig
+@@ -156,6 +156,11 @@
+ /// This is used to determine if we need to confirm, hold open, etc.
+ child_exited: bool = false,
+ 
++/// Not upstream: true for a surface that runs just a shell, until something is
++/// typed or pasted into it. The shell takes a moment to its first prompt, which
++/// `needsConfirmQuit` would otherwise take for a running program.
++untouched_shell: bool = false,
++
+ /// We maintain our focus state and assume we're focused by default.
+ /// If we're not initially focused then apprts can call focusCallback
+ /// to let us know.
+@@ -657,6 +662,17 @@
+         }
+         break :command config.command;
+     };
++    self.untouched_shell = if (command) |cmd| switch (cmd) {
++        // Without arguments; `-e` and commands from others are not only a shell.
++        .shell => |v| shell: {
++            const name = std.fs.path.basename(v);
++            for ([_][]const u8{ "bash", "fish", "nu", "zsh" }) |shell| {
++                if (std.mem.eql(u8, name, shell)) break :shell true;
++            }
++            break :shell false;
++        },
++        .direct => false,
++    } else false;
+ 
+     // Start our IO implementation
+     // This separate block ({}) is important because our errdefers must
+@@ -916,6 +932,15 @@
+         }
+     }
+ 
++    switch (msg) {
++        .write_small,
++        .write_stable,
++        .write_alloc,
++        => self.untouched_shell = false,
++
++        else => {},
++    }
++
+     self.io.queueMessage(msg, mutex);
+ }
+ 
+@@ -1005,6 +1030,7 @@
+         .always => true,
+         .false => false,
+         .true => true: {
++            if (self.untouched_shell) break :true false;
+             self.renderer_state.mutex.lockUncancelable(global.io());
+             defer self.renderer_state.mutex.unlock(global.io());
+             break :true !self.io.terminal.cursorIsAtPrompt();

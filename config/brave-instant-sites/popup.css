@@ -1,0 +1,20 @@
+:root { color-scheme: dark; font-family: ui-sans-serif, system-ui, sans-serif; background: #152126; color: #f2f5f2; }
+* { box-sizing: border-box; }
+body { width: 320px; margin: 0; }
+main { padding: 18px; }
+h1 { margin: 0 0 12px; font-size: 18px; letter-spacing: -.02em; }
+.site, .stored { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid #2d3a39; }
+.site { cursor: pointer; }
+.site strong { display: block; font-size: 13px; }
+.site small { display: block; margin-top: 2px; color: #a2b8b3; font-size: 11px; line-height: 1.4; }
+input { appearance: none; flex: none; position: relative; width: 42px; height: 25px; margin: 0; border-radius: 99px; background: #53605d; cursor: inherit; transition: background .15s; }
+input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: translate .15s; }
+input:checked { background: #62c791; }
+input:checked::after { translate: 17px 0; }
+.stored { font-size: 12px; }
+button { flex: none; padding: 8px 12px; border: 1px solid #4b665a; border-radius: 8px; background: #243a31; color: #d5f1df; font: 700 12px inherit; font-family: inherit; cursor: pointer; }
+button:hover { background: #315441; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+p { margin: 4px 0 0; color: #91a29c; font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

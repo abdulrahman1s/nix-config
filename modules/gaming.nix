@@ -10,7 +10,12 @@ in
     enable = true;
     # Niri's documented workaround for black web views with GPU acceleration.
     # Keep accelerated rendering while letting the system compose the window.
-    package = pkgs.steam.override { extraArgs = "-system-composer"; };
+    package = pkgs.steam.override {
+      extraArgs = "-system-composer";
+      # MangoHud for Steam games only. Set for the whole session, it loaded into
+      # every Vulkan app and made Zed start 70 ms later.
+      extraEnv.MANGOHUD = "1";
+    };
     protontricks.enable = true;
     remotePlay.openFirewall = true;
     dedicatedServer.openFirewall = true;
@@ -41,6 +46,14 @@ in
   # While a game runs, raises CPU governor + sched priority + I/O priority.
   # Activate per-game via Steam launch options: `gamemoderun %command%`.
   programs.gamemode.enable = true;
+
+  # Native exception: Zaun (formerly EasyPlay) builds its own per-game bubblewrap sandbox and runs the
+  # unwrapped umu-launcher from its package; a NixPak wrapper would nest namespaces.
+  programs.zaun.enable = true;
+  # Keeps Zaun loaded without a window so an opened .exe starts at once.
+  programs.zaun.backgroundService.enable = true;
+  # Zaun updates itself from its GitHub releases, like Steam (nix-ld runs its builds).
+  programs.zaun.selfUpdate = true;
 
   # NEEDED FOR VR YASTA
   hardware.steam-hardware.enable = true;
@@ -83,15 +96,16 @@ in
   #   })
   # ];
 
-  # Enable Mangohud for all steam games
-  environment.sessionVariables.MANGOHUD = "1";
-
   systemd.user.services.steam-shortcut-cleanup = {
     description = "Remove Steam-generated .desktop entries";
     wantedBy = [ "default.target" ];
+    # Reaching the start limit would also stop the path unit below for good.
+    startLimitIntervalSec = 0;
     serviceConfig = {
       Type = "oneshot";
       ExecStart = pkgs.writeShellScript "steam-shortcut-cleanup" ''
+        # One run for a burst of changes, such as a system switch makes.
+        ${pkgs.coreutils}/bin/sleep 1
         ${pkgs.findutils}/bin/find \
           "$HOME/.local/share/applications" "$HOME/Desktop" \
           -maxdepth 1 -type f -name '*.desktop' \

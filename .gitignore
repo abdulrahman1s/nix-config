@@ -4,6 +4,7 @@ result-*
 .direnv/
 .wrangler/
 node_modules/
+target/
 
 # Local credentials and environment
 .env
@@ -25,6 +26,8 @@ backups/
 !.claude/skills/
 !.claude/skills/**
 
+# Services that are nobody else's business (services/default.nix)
+services/private/
 
 # Editor and OS noise
 *.swp

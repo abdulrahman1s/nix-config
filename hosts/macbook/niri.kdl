@@ -1,0 +1,29 @@
+// What the MacBook has that the PC does not. Included last by config/niri/config.kdl.
+
+// Every pixel of the panel, with two of them for one: 1512x982, as macOS has it by
+// default. For more space at the cost of some sharpness: scale 1.75 (1728x1122).
+output "eDP-1" {
+    mode "3024x1964@120"
+    scale 2.0
+    focus-at-startup
+}
+
+input {
+    touchpad {
+        tap
+        natural-scroll
+        dwt // no clicks while typing
+        click-method "clickfinger" // two fingers for a right click, as in macOS
+    }
+}
+
+// Also work while the screen is locked.
+binds {
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "noctalia" "msg" "brightness-up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "noctalia" "msg" "brightness-down"; }
+    XF86KbdBrightnessUp   allow-when-locked=true { spawn "noctalia" "msg" "keyboard-backlight-up"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn "noctalia" "msg" "keyboard-backlight-down"; }
+    XF86AudioPlay         allow-when-locked=true repeat=false { spawn "noctalia" "msg" "media" "toggle"; }
+    XF86AudioNext         allow-when-locked=true repeat=false { spawn "noctalia" "msg" "media" "next"; }
+    XF86AudioPrev         allow-when-locked=true repeat=false { spawn "noctalia" "msg" "media" "previous"; }
+}

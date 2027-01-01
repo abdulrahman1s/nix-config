@@ -1,0 +1,21 @@
+{
+  "name": "UMU Launcher (offline)",
+  "summary": "Runs Windows programs with Proton, without internet",
+  "category": "Games",
+  "kind": "gui",
+  "command": "umu-run",
+  "icon": "",
+  "type": "nixpkgs",
+  "attribute": "addedApps.umu-launcher",
+  "presets": [
+    "wayland",
+    "x11",
+    "gpu",
+    "audio",
+    "controller",
+    "accounts"
+  ],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -1,0 +1,16 @@
+{
+  "name": "LibrePods",
+  "summary": "AirPods support for the bar",
+  "category": "System",
+  "kind": "cli",
+  "install": false,
+  "command": "librepods",
+  "icon": "",
+  "type": "source",
+  "repo": "harveywuk/librepods",
+  "follow": "commits",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

@@ -1,0 +1,34 @@
+{
+  "name": "WireView Pro II",
+  "summary": "GPU power monitor",
+  "category": "System",
+  "kind": "gui",
+  "command": "wireview-linux",
+  "aliases": [
+    "wireview"
+  ],
+  "icon": "wireview-linux",
+  "repo": "emaspa/wireview-linux",
+  "tag": "v{v}",
+  "asset": "wireview-linux-{v}-linux-x64.tar.gz",
+  "extraFiles": {
+    "icon": "packaging/icons/hicolor/128x128/apps/wireview-linux.png",
+    "firmware": "WireView2/Firmware/TG-WV-PRO2-FW.hex"
+  },
+  "presets": [
+    "x11",
+    "gpu",
+    "usb",
+    "portals",
+    "notifications",
+    "systray"
+  ],
+  "folders": [
+    "Downloads",
+    "Documents"
+  ],
+  "configDir": "PowerMonitor",
+  "dataDirs": [
+    ".local/share/PowerMonitor"
+  ]
+}

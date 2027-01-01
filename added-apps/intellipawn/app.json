@@ -1,0 +1,15 @@
+{
+  "name": "IntelliPawn",
+  "summary": "Pawn language server",
+  "category": "Development",
+  "kind": "cli",
+  "install": false,
+  "command": "pawn-lsp",
+  "icon": "",
+  "type": "vscode",
+  "extension": "ArSaCiAGame.intellipawn",
+  "presets": [],
+  "folders": [],
+  "configDir": "",
+  "dataDirs": []
+}

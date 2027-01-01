@@ -4,9 +4,31 @@ set -eu
 state_dir="${XDG_RUNTIME_DIR:-/tmp}/niri-game-mode"
 state_file="$state_dir/enabled"
 positions_file="$state_dir/output-positions.tsv"
+# Included by config.kdl after binds.kdl, so that its binds win.
+binds_file="$HOME/.config/niri/game-mode-binds.kdl"
 
 enabled() {
     [ -e "$state_file" ]
+}
+
+# niri has no action that does nothing, hence `true`.
+block_scroll_binds() {
+    {
+        echo "binds {"
+        for mods in Mod Shift Mod+Shift Mod+Ctrl; do
+            for direction in Down Up; do
+                echo "    $mods+WheelScroll$direction cooldown-ms=150 { spawn \"true\"; }"
+            done
+        done
+        echo "}"
+    } > "$binds_file.new"
+    mv "$binds_file.new" "$binds_file"
+    niri msg action load-config-file >/dev/null || true
+}
+
+restore_scroll_binds() {
+    rm -f "$binds_file"
+    niri msg action load-config-file >/dev/null || true
 }
 
 notify() {
@@ -30,10 +52,12 @@ case "${1:-status}" in
         fi
         mkdir -p "$state_dir"
         : > "$state_file"
+        block_scroll_binds
         notify "Game shortcuts blocked"
         ;;
     off)
         restore_output_positions || true
+        restore_scroll_binds
         rm -f "$state_file"
         rm -f "$positions_file"
         notify "Game shortcuts restored"
