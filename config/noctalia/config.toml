@@ -358,6 +358,10 @@ kind = "path"
 location = "/run/current-system/sw/share/noctalia-plugins"
 enabled = true
 
+[plugin_settings."abdulrahman1s/linux-snitch"]
+panel_placement = "attached" # see-through like the control center; floating ones are solid
+panel_open_near_click = true
+
 [plugin_settings."davinci13/containers"]
 view_mode = "cards" # the table view prints long names over the next column
 command_prefix = "~/system-conf/config/noctalia/containers-readonly"
