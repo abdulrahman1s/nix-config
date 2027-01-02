@@ -142,6 +142,30 @@ in
     AttrTouchSizeRange=20:10
   '';
 
+  # TEMPORARY: a fix for the GPU driver that Aurora has merged, but not released in aurora29.
+  # The driver's entry for the M4 Pro lacks CHIP_F_RENDER_CROSS_WAITS, which that of the M4 Max has.
+  # Each GPU job that waits for another then goes through the CPU, which takes 0.65 ms. niri splits
+  # a picture into about 16 jobs, so animations ran at 56 to 67 pictures a second instead of 120.
+  # See also postPatch of niri in modules/desktop.nix.
+  #
+  # Remove it when Aurora's kernel contains https://github.com/aurora-silicon/linux/pull/8315
+  # (merged on 2026-12-25). The build then stops with "Reversed (or previously applied) patch", or
+  # drivers/gpu/drm/aurora/chip.rs has the flag at "Apple G16S (M4 Pro)". Remove all of:
+  #   1. boot.kernelPatches and gpu-render-waits.patch
+  #   2. boot.kernelPackages below
+  #   3. aurora-apfs-engine in nixpkgs.overlays below
+  # The Mac then gets Aurora's finished kernel again. Until then it compiles its own, which takes
+  # 20 minutes after each kernel update and each change of the patch file, even of its text.
+  boot.kernelPatches = [
+    {
+      name = "gpu-render-waits";
+      patch = ./gpu-render-waits.patch;
+    }
+  ];
+  # The same kernel as without this line, which is only needed with boot.kernelPatches: the Asahi
+  # module adds the patches too, and NixOS would then apply each of them twice.
+  boot.kernelPackages = lib.mkForce pkgs.linux-asahi;
+
   # Included by config/ghostty/config, whose size is for the PC's large screen.
   # Programs in the terminal get no AURORA_MESA_DEBUG (below): 0 stands for nothing.
   environment.etc."ghostty/host".text = "font-size = 16\nenv = AURORA_MESA_DEBUG=0\n";
@@ -158,10 +182,25 @@ in
 
   # The wallpaper was 2.25 times too large after each change of the refresh rate (below). If the
   # patch no longer applies, see whether `mode` in WaylandOutputViewport.cpp is fixed upstream.
-  nixpkgs.overlays = [
+  nixpkgs.overlays = lib.mkAfter [
     (_: prev: {
       linux-wallpaperengine = prev.linux-wallpaperengine.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ./wallpaper-mode-change.patch ];
+      });
+    })
+    # Aurora compiles its APFS module with the kernel, but pins one that is too old for Linux 7.4.
+    # This is the version in its finished kernel (.github/kernel-dist/apfs.json in its sources).
+    # Aurora's finished kernel does not need this: remove it together with boot.kernelPatches. If the
+    # APFS module fails to compile after an update of Aurora, take the commit from that file again.
+    # `mkAfter` above, as this changes a package of Aurora's overlay.
+    (final: prev: {
+      aurora-apfs-engine = prev.aurora-apfs-engine.override (old: rec {
+        pin = old.pin // { commit = "65e54ae3b0cdb7dc875172030b01d1988e84a5e5"; };
+        src = final.fetchurl {
+          name = "apfs-${pin.commit}.tar.gz";
+          url = "https://codeload.github.com/aurora-silicon/apfs/tar.gz/${pin.commit}";
+          hash = "sha256-xiDVUF0wnrkUk9uOwSVP6mQL/V8k5jryg1poVhjQGyo=";
+        };
       });
     })
   ];

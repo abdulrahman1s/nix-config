@@ -52,6 +52,21 @@ in
       ]
       # Three fingers on the trackpad act once instead of dragging the view along.
       ++ lib.optional isMac ./niri-swipe-trigger.patch;
+      # Smithay, which niri draws with, makes the GPU wait for a fence each time a picture that was
+      # just drawn is used. Only contexts that share textures need that, and niri has one. The Mac's
+      # GPU driver starts work behind a fence only after the CPU has seen the fence: 0.65 ms each,
+      # up to 29 times a frame, so animations ran at 60 pictures a second instead of 120.
+      # Together with boot.kernelPatches in hosts/macbook/default.nix, which fixes the driver, they
+      # run at 120; neither was measured without the other.
+      # Remove this once Aurora's kernel has the driver fix and workspace switches still reach 120
+      # without it, or once Smithay does this itself. If the text to replace is no longer found
+      # after a niri update, look at how `Capability::Fencing` is used in gles/mod.rs first.
+      postPatch = old.postPatch + lib.optionalString isMac ''
+        substituteInPlace "$cargoDepsCopy"/source-git-0/smithay-*/src/backend/renderer/gles/mod.rs \
+          --replace-fail \
+            'let requested_capabilities = capabilities.into_iter().collect::<Vec<_>>();' \
+            'let requested_capabilities = capabilities.into_iter().filter(|c| !matches!(c, Capability::Fencing) || context.is_shared()).collect::<Vec<_>>();'
+      '';
       # niri's tests compile all of it a second time. Turn them on again to check
       # the patches after a niri update that changes the code around them.
       doCheck = false;
