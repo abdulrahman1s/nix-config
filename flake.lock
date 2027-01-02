@@ -373,11 +373,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798856186,
-        "narHash": "sha256-eqDj+Zkih23uGtVqBzUBxqR1ys3tAxo7De42r6sDtfw=",
+        "lastModified": 1798864301,
+        "narHash": "sha256-D+z+ujEdZ4EgWX3RMymj73HWKrbKSPvzna/o0JkiIL8=",
         "owner": "abdulrahman1s",
         "repo": "linux-island",
-        "rev": "5720c5dbdc99677d23054254714a065b4a10aad1",
+        "rev": "4722fb50f2468dab59bf5ceb402af5767107ee10",
         "type": "github"
       },
       "original": {
