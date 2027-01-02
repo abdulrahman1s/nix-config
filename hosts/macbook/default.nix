@@ -25,6 +25,7 @@ in
     ../../modules/task-window.nix
     ../../modules/linux-snitch.nix
     ../../modules/linux-island.nix
+    ../../modules/airdrop.nix
     ../../modules/clef-watch.nix
     ../../modules/nixbox.nix
     ../../modules/happier.nix
@@ -169,6 +170,33 @@ in
   # Included by config/ghostty/config, whose size is for the PC's large screen.
   # Programs in the terminal get no AURORA_MESA_DEBUG (below): 0 stands for nothing.
   environment.etc."ghostty/host".text = "font-size = 16\nenv = AURORA_MESA_DEBUG=0\n";
+
+  systemd.user.services =
+    # The login screen is a session of GNOME and starts the services of all users. These need niri,
+    # the files of the user or what GNOME does itself there, and failed at each boot.
+    lib.genAttrs [
+      "kammil"
+      "librepods"
+      "niri-dynamic-float"
+      "polkit-gnome-authentication-agent-1"
+      "systembus-notify"
+    ] (_: {
+      unitConfig = {
+        ConditionUser = "!gdm-greeter";
+        ConditionEnvironment = "!XDG_SESSION_CLASS=greeter";
+      };
+    })
+    // {
+      # Stopped by systemd, it ends with 128 + SIGTERM. That is no failure.
+      brave-ready.serviceConfig.SuccessExitStatus = 143;
+      # Without a login at GitHub it tried again every five seconds, for hours.
+      ghfs.serviceConfig = {
+        RestartSteps = 8;
+        RestartMaxDelaySec = "10min";
+      };
+    };
+  # As brave-ready. It is stopped for each sleep.
+  systemd.services."aurora-cec@".serviceConfig.SuccessExitStatus = 143;
 
   # The graphics driver has 32 queues for all programs together, of which one gets 16 on a busy
   # computer. Ghostty took two for each window, so that the seventh or eighth stayed empty and no
