@@ -35,6 +35,34 @@ window-rule {
     default-window-height { fixed 760; }
 }
 
+// A little slower than animations.kdl, which is made for the PC's 240 Hz and felt too fast here.
+animations {
+    workspace-switch {
+        duration-ms 185
+        curve "ease-out-cubic"
+    }
+    window-open {
+        duration-ms 120
+        curve "ease-out-cubic"
+    }
+    window-close {
+        duration-ms 135
+        curve "ease-out-quad"
+    }
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+    window-movement {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+    window-resize {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+}
+
 // The PC's mouse cursor (cursors.nix), a little larger than there, as this screen is denser.
 cursor {
     xcursor-theme "We10XOS-cursors-hidpi"
